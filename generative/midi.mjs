@@ -84,7 +84,7 @@ export function encodeMidi(composition,type=1){
             events.push({at:start,order:2,index:index++,bytes:[144|channel,pitch,vel]});
             events.push({at:start+dur,order:1,index:index++,bytes:[128|channel,pitch,0]});
         }
-        groups.push(events);all.push(...events.filter(e=>e.order!==0));
+        groups.push(events);for(const e of events)if(e.order!==0)all.push(e);
     }
     for(const spans of ownership.values()){
         spans.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
