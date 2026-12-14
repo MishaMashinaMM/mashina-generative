@@ -464,6 +464,9 @@ static void fm1_main(void)
         felucca_dbg.page = ui.page;
         felucca_dbg.home = ui.home;
         felucca_dbg.stage = 1;
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+        grweb_service();
+#endif
         ui_input();
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
         mel_ble_poll();
@@ -486,6 +489,9 @@ static void fm1_main(void)
         ui_draw();
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+            grweb_service();
+#endif
             ui_input();
 #if FELUCCA_OTA
             ed_service();                       /* editor replies without waiting for the next frame */

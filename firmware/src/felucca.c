@@ -189,8 +189,11 @@ static void grdb_move(int direction);
 static void grdb_load_selected(void);
 #if GR_NATIVE_SONG
 static uint8_t grdb_type;
-static uint16_t grdb_profile_id;
+static uint16_t grdb_profile_id,grdb_song_id;
 static void grdb_prepare_draft(void);
+#if !FELUCCA_OTA
+static int grweb_upload_active(void);
+#endif
 static void grdb_song_edit(unsigned op,unsigned row,int32_t value);
 static inline uint32_t irq_save(void);
 static inline void irq_restore(uint32_t f);
@@ -239,6 +242,9 @@ static volatile uint8_t grdb_hal_write_gate;
 #include "storage.c"
 #if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
 #include "generative_db_native.h"
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+#include "generative_web_native.h"
+#endif
 #endif
 #endif
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */

@@ -170,7 +170,7 @@ static void gui_song_turn(unsigned pg,unsigned k,int32_t d){
         if(k==2)grdb_song.passes=(uint16_t)clamp((int32_t)grdb_song.passes+d,1,127);
         if(k==3)return;
     }
-    grdb_song_dirty=1;
+    grdb_song_dirty=1;grdb_song_id=0;
 }
 #endif
 static unsigned gui_max_bars(unsigned beats,unsigned unit){

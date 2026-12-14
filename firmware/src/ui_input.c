@@ -2203,6 +2203,12 @@ static void ui_input(void)
     int32_t d[4]={panel_enc(EN_K1),panel_enc(EN_K2),panel_enc(EN_K3),panel_enc(EN_K4)};
     int32_t select=panel_enc(EN_SELECT),algo=panel_enc(EN_ALGO);
     int32_t preset=panel_enc(EN_PRESET);
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+    if(grweb_upload_active()){
+        if((held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
+        (void)fm1_input_note_edges();return;
+    }
+#endif
 #if GR_NATIVE_SONG
     if(pressed&(1u<<panel.btn[B_EDIT]))gui_open(GUI_SOUND);
     if(pressed&(1u<<panel.btn[B_FX])){gui_page=GUI_SOUND;gui_sub[GUI_SOUND]=7;}
