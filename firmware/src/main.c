@@ -275,7 +275,12 @@ static void fm1_main(void)
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
     /* Load calibration and bonds now; actual RF preinit precedes core 1. */
 #endif
+#if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT
+    /* Do not read legacy projects or settings into a new format. */
+    settings_fresh();
+#else
     persist_boot();
+#endif
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT
     mel_ble_boot();
 #endif

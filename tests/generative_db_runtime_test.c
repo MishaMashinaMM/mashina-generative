@@ -1,0 +1,38 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <assert.h>
+#include <stdio.h>
+#include "../generative/db_runtime.h"
+static uint8_t flash[SS_PHYS*SS_PAGE],wire[GB_PATTERN_MAX];
+static ss_store store;
+static gr_workspace w;
+static unsigned denied;
+static int rd(void *c,uint32_t o,void *d,uint32_t n){(void)c;if(o>sizeof flash||n>sizeof flash-o)return -1;memcpy(d,flash+o,n);return 0;}
+static int er(void *c,uint8_t p){(void)c;memset(flash+p*SS_PAGE,255,SS_PAGE);return 0;}
+static int pr(void *c,uint32_t o,const void *d,uint32_t n){(void)c;const uint8_t *p=d;for(unsigned i=0;i<n;i++){assert((flash[o+i]&p[i])==p[i]);flash[o+i]&=p[i];}return 0;}
+static int noer(void *c,uint8_t p){(void)c;(void)p;denied++;return -1;}
+static int nopr(void *c,uint32_t o,const void *d,uint32_t n){(void)c;(void)o;(void)d;(void)n;denied++;return -1;}
+int main(void){
+    ss_io rw={0,rd,er,pr},ro={0,rd,noer,nopr};
+    memset(flash,255,sizeof flash);assert(gb_open(&store,ro)==SS_BAD&&!denied);
+    assert(!ss_format(&store,rw));gf_profile p=gr_defaults();
+    assert(!gr_generate(&w,&p,15));
+    assert(!gb_save_pattern(&store,12,&w.pattern,wire,sizeof wire));
+    p.global.seed++;p.bpm=140;assert(!gr_generate(&w,&p,15));
+    assert(!gb_save_pattern(&store,2,&w.pattern,wire,sizeof wire));
+    assert(!gb_save_pattern(&store,30,&w.pattern,wire,sizeof wire));
+    assert(!gb_open(&store,ro));
+    uint16_t id;
+    assert(!gbr_browse(&store,0,1,&id)&&id==2);
+    assert(!gbr_browse(&store,id,1,&id)&&id==12);
+    assert(!gbr_browse(&store,id,1,&id)&&id==30);
+    assert(!gbr_browse(&store,id,1,&id)&&id==2);
+    assert(!gbr_browse(&store,id,-1,&id)&&id==30);
+    assert(!gbr_load(&store,12,&w,wire,sizeof wire)&&w.pattern.bpm==120&&!w.has_profile);
+    size_t n=w.image.count;assert(n);
+    assert(gbr_load(&store,99,&w,wire,sizeof wire)==SS_MISSING&&w.pattern.bpm==120&&w.image.count==n);
+    assert(gr_generate(&w,&p,1)==GG_INVALID);
+    assert(!gr_generate(&w,&p,15)&&w.has_profile);
+    assert(!denied);
+    puts("Read-only database browse and atomic active-pattern load passed");
+    return 0;
+}

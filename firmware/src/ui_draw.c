@@ -2604,11 +2604,20 @@ static void ui_draw(void)
     static uint32_t sig=~0u;
     uint32_t s=gr_edit.global.seed^(gr_edit.bpm<<8)^(gr_edit.part[0].density<<20)^
         (gr_edit.global.harmony<<24)^((uint32_t)gr_running<<31)^((uint32_t)gr_error*7919u);
+#if FELUCCA_FLASH
+    s^=((uint32_t)grdb_selected<<9)^((uint32_t)grdb_loaded<<2)^((uint32_t)grdb_status*2957u);
+#endif
     if(s!=sig){
         char b[24];sig=s;
         draw_text_line(0,55,240,&AF_M,gr_running?"PLAYING":gr_error?"GENERATION FAILED":"STOPPED",T_THEME,T_BG,1);
         fmt_int(b,(int32_t)(gr_edit.global.seed&0x7fffffffu));draw_text_line(0,85,240,&AF_M,b,T_THEME,T_BG,1);
-        fmt_int(b,gr_edit.bpm);draw_text_line(0,115,240,&AF_M,b,T_THEME,T_BG,1);
+        fmt_int(b,gr_work.valid?gr_work.pattern.bpm:gr_edit.bpm);draw_text_line(0,115,240,&AF_M,b,T_THEME,T_BG,1);
+#if FELUCCA_FLASH
+        if(grdb_status==0){
+            fmt_int(b,grdb_selected);draw_text_line(0,145,240,&AF_M,b,T_THEME,T_BG,1);
+        }else draw_text_line(0,145,240,&AF_M,"HOME: SCAN DB",T_THEME,T_BG,1);
+        draw_text_line(0,185,240,&AF_M,grdb_loaded?"STORED PATTERN":"SAVE: LOAD ONLY",T_THEME,T_BG,1);
+#endif
         draw_text_line(0,160,240,&AF_M,"REC: GEN / PLAY: LOOP",T_THEME,T_BG,1);
     }
 #endif

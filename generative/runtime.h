@@ -17,7 +17,7 @@ typedef struct {
     gg_harmony harmony;
     gt_image image;
     gt_clock clock;
-    uint8_t bank,valid;
+    uint8_t bank,valid,has_profile;
 } gr_workspace;
 static gf_profile gr_defaults(void){
     gf_profile p={.name="First pattern",.global={1,0,GG_MINOR,4,4,4,40,80,20,0,20},.bpm=120};
@@ -40,7 +40,7 @@ static int gr_generate(gr_workspace *w,const gf_profile *p,unsigned select){
     if(!mask)return GG_INVALID;
     if(mask!=15u){
         const gg_global *a=&w->profile.global,*g=&p->global;
-        if(!w->valid||a->seed!=g->seed||a->root!=g->root||a->scale!=g->scale||
+        if(!w->valid||!w->has_profile||a->seed!=g->seed||a->root!=g->root||a->scale!=g->scale||
             a->bars!=g->bars||a->beats!=g->beats||a->unit!=g->unit||
             a->harmony!=g->harmony||a->changes!=g->changes||a->tension!=g->tension)return GG_INVALID;
         h=w->harmony;
@@ -58,7 +58,7 @@ static int gr_generate(gr_workspace *w,const gf_profile *p,unsigned select){
     rc=gf_generate(p,&h,select,next.tracks);if(rc)return rc;
     im=(gt_image){w->events,GR_EVENTS,0,0,0};
     rc=gt_prepare(&im,&next,routes);if(rc)return rc;
-    w->pattern=next;w->profile=*p;w->harmony=h;w->image=im;w->bank=(uint8_t)bank;w->valid=1;
+    w->pattern=next;w->profile=*p;w->harmony=h;w->image=im;w->bank=(uint8_t)bank;w->valid=w->has_profile=1;
     return GG_OK;
 }
 #endif

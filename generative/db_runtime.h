@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Stopped read-only database browsing and transactional active-pattern load.
+ * No physical address assumptions. Store must already be opened by caller.
+ */
+#ifndef GENERATIVE_DB_RUNTIME_H
+#define GENERATIVE_DB_RUNTIME_H
+#include "database.h"
+#include "runtime.h"
+/* Stable numeric ID navigation, wraps at ends. Zero means no patterns.
+ * Scan packed extents, not imaginary empty slots. */
+static int gbr_browse(ss_store *s,uint16_t current,int direction,uint16_t *out){
+    uint32_t off=0;uint16_t first=0,last=0,next=0;so_rec r;int rc;
+    if(!gb_ready(s)||!out||!direction)return SS_BAD;
+    while(off<SS_BYTES){
+        if((rc=so_next(s,off,&r)))return rc;
+        if(r.type==GB_PATTERN){
+            if(!first||r.id<first)first=r.id;
+            if(r.id>last)last=r.id;
+            if(direction>0&&r.id>current&&(!next||r.id<next))next=r.id;
+            if(direction<0&&(!current||r.id<current)&&r.id>next)next=r.id;
+        }
+        off+=r.span;
+    }
+    *out=next?next:direction>0?first:last;return SS_OK;
+}
+/* Use the existing inactive note bank, so loading costs no third note bank.
+ * Prepare validates the entire event image before writing it. Failed loads
+ * preserve the previously committed pattern, generation profile and image. */
+static int gbr_load(ss_store *s,uint16_t id,gr_workspace *w,uint8_t *wire,size_t cap){
+    gp_pattern p={0};gt_image im;int rc;unsigned bank;
+    const gt_route route[4]={{1,0,0},{2,0,0},{3,0,0},{10,0,0}};
+    if(!w||w->clock.running)return SS_BUSY;
+    bank=w->bank^1u;
+    for(unsigned t=0;t<4;t++)p.tracks[t]=(gg_buffer){w->banks[bank][t],GR_NOTES,0};
+    if((rc=gb_load_pattern(s,id,&p,wire,cap)))return rc;
+    im=(gt_image){w->events,GR_EVENTS,0,0,0};
+    rc=gt_prepare(&im,&p,route);
+    if(rc)return rc==GG_FULL?SS_FULL:SS_BAD;
+    w->pattern=p;w->image=im;w->bank=(uint8_t)bank;w->valid=1;w->has_profile=0;
+    return SS_OK;
+}
+#endif

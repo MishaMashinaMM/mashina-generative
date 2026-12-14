@@ -2203,7 +2203,19 @@ static void ui_input(void)
         gr_edit.bpm=(uint16_t)clamp((int32_t)gr_edit.bpm+k2,20,300);
         for(unsigned t=0;t<4;t++)gr_edit.part[t].density=(uint8_t)clamp((int32_t)gr_edit.part[t].density+k3,0,100);
         gr_edit.global.harmony=(uint8_t)clamp((int32_t)gr_edit.global.harmony+k4,0,100);
-        if(pressed&(1u<<panel.btn[B_REC]))gr_edit_generate();
+        if(pressed&(1u<<panel.btn[B_REC])){
+            if(!gr_edit_generate()){
+#if FELUCCA_FLASH
+                grdb_loaded=0;
+#endif
+            }
+        }
+#if FELUCCA_FLASH
+        if(pressed&(1u<<panel.btn[B_HOME]))grdb_probe();
+        int32_t sel=panel_enc(EN_SELECT);
+        if(sel)grdb_move(sel>0?1:-1);
+        if(pressed&(1u<<panel.btn[B_SAVE]))grdb_load_selected();
+#endif
     }
     if(pressed&(1u<<panel.btn[B_PLAY]))gr_toggle();
     if((fm1_in.buttons&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
