@@ -10,6 +10,9 @@
 #define SO_HEAD 12u
 #define SO_MOTIF 1u
 #define SO_SONG 2u
+#ifndef SO_TYPE_MAX
+#define SO_TYPE_MAX SO_SONG
+#endif
 #define SO_FREE 0u
 #define SO_TAG 0xA7u
 typedef struct {uint32_t off,span,len;uint16_t id;uint8_t type;} so_rec;
@@ -27,7 +30,7 @@ static int so_next(ss_store *s,uint32_t off,so_rec *r){
         r->span=SS_BYTES-off;r->len=0;r->id=0;r->type=SO_FREE;return SS_OK;
     }
     if(b[11]!=SO_TAG||r->span<SO_HEAD||(r->span&3u)||r->span>SS_BYTES-off||
-       r->len>r->span-SO_HEAD||r->type>SO_SONG||
+       r->len>r->span-SO_HEAD||r->type>SO_TYPE_MAX||
        (r->type?(!r->id):(r->id||r->len)))return SS_BAD;
     return SS_OK;
 }
@@ -77,7 +80,7 @@ static int so_find_raw(ss_store *s,uint8_t type,uint16_t id,so_rec *r){
     }return SS_MISSING;
 }
 static int so_find(ss_store *s,uint8_t type,uint16_t id,so_rec *r){
-    if(!type||type>SO_SONG||!id)return SS_BAD;
+    if(!type||type>SO_TYPE_MAX||!id)return SS_BAD;
     if(type==SO_MOTIF&&s->cur.pending==id)return SS_MISSING;
     return so_find_raw(s,type,id,r);
 }
@@ -97,7 +100,7 @@ static int so_space(ss_store *s,uint32_t need,so_rec *r){
 static int so_put_internal(ss_store *s,uint8_t type,uint16_t id,const void *data,uint32_t len,int cleanup){
     so_rec old,slot;int rc,has;uint32_t need,remain;uint8_t h[SO_HEAD],tail[SO_HEAD],gone[SO_HEAD];
     ss_patch p[4];unsigned n=0;
-    if(!type||type>SO_SONG||!id||len>SS_BYTES-SO_HEAD||(!data&&len))return SS_BAD;
+    if(!type||type>SO_TYPE_MAX||!id||len>SS_BYTES-SO_HEAD||(!data&&len))return SS_BAD;
     if(s->cur.pending&&(!cleanup||type!=SO_SONG))return SS_BUSY;
     need=(SO_HEAD+len+3u)&~3u;
     rc=so_find_raw(s,type,id,&old);has=rc==SS_OK;if(rc!=SS_OK&&rc!=SS_MISSING)return rc;

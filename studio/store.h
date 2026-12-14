@@ -20,7 +20,9 @@ int memcmp(const void *,const void *,unsigned);
 #define SS_LOG 64u
 #define SS_BYTES (SS_LOG*SS_PAGE)
 #define SS_NONE 255u
+#ifndef SS_ROOT
 #define SS_ROOT 0x31544353u
+#endif
 #define SS_MARK 0x21574f43u
 #define SS_ROOT_BYTES (10u+5u*SS_LOG+4u)
 enum { SS_OK=0, SS_IO=-1, SS_BAD=-2, SS_FULL=-3, SS_MISSING=-4, SS_BUSY=-5 };
