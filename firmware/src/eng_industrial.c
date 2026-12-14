@@ -251,7 +251,15 @@ static const engine_t ENG_INDUSTRIAL = {
     },
     .presets = INDUSTRIAL_PRESETS,
     .npresets = NELEM(INDUSTRIAL_PRESETS),
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = industrial_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = industrial_dispatch,
+#endif
+
     .knob = {P_E2, P_E6, P_E1, P_E3},
 };

@@ -368,8 +368,20 @@ static const engine_t ENG_WHEEL = {
     },
     .presets = WHEEL_PRESETS,
     .npresets = NELEM(WHEEL_PRESETS),
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = wheel_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = wheel_render,
+#endif
+
     .knob = {P_E0, P_E4, P_E6, P_E7},
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .block = wheel_block,
+#endif
+
 };

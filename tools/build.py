@@ -295,8 +295,38 @@ def build_app():
     # Discard unreachable functions and data before enforcing the FM1 XIP slot.
     # crt0 and RAM code roots are explicitly KEEP'd by app.ld; test the
     # resulting image with host and WebAssembly suites before physical flash.
-    tc("pi32v2/bin/ld", "--gc-sections", "-T", FW / "app.ld", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
-       OUT / "felucca.o", *classic_objects, "-o", elf)
+    try:
+        tc("pi32v2/bin/ld", "--gc-sections", "-T", FW / "app.ld", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
+           OUT / "felucca.o", *classic_objects, "-o", elf)
+    except SystemExit:
+        if os.environ.get("MASHINA_GENERATIVE_SIZE_DIAGNOSTIC") != "1":
+            raise
+        # Diagnostic ONLY: extend XIP in a separate temporary linker script,
+        # never modify the real map or return/package the oversized image.
+        diagnostic = OUT / "generative-size-diagnostic.ld"
+        source = (FW / "app.ld").read_text()
+        source, count = re.subn(r"(XIP\s*\(rx\)\s*:\s*ORIGIN\s*=\s*0x02000120,\s*LENGTH\s*=\s*)0x[0-9A-Fa-f]+", r"\g<1>0xF0000", source)
+        if count != 1:
+            raise SystemExit("size diagnostic linker script mismatch")
+        diagnostic.write_text(source)
+        measured = OUT / "generative-size-diagnostic.elf"
+        try:
+            tc("pi32v2/bin/ld", "--gc-sections", "-T", diagnostic, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
+               OUT / "felucca.o", *classic_objects, "-o", measured)
+            syms = tc("common/bin/objdump", "-t", measured)
+            print("DIAGNOSTIC ONLY — oversized link, NOT a valid target image")
+            print(tc("common/bin/objdump", "-h", measured))
+            entries = []
+            for line in syms.splitlines():
+                m = re.match(r"^([0-9a-fA-F]+)\s+.*?\s+(\.[\w.]+)\s+([0-9a-fA-F]+)\s+(\S+)$", line)
+                if m and int(m[3], 16) >= 256:
+                    entries.append((int(m[3], 16), m[2], m[4]))
+            for size_bytes, sec, name in sorted(entries, reverse=True)[:180]:
+                print(f"DIAG_SYMBOL {size_bytes:7d} {sec} {name}")
+        finally:
+            measured.unlink(missing_ok=True)
+            diagnostic.unlink(missing_ok=True)
+        raise SystemExit("real target link failed; diagnostic is not installable")
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),

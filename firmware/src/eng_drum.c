@@ -779,14 +779,30 @@ static const engine_t ENG_DRUM = {
     .presets = DRUM_PRESETS,
     .npresets = NELEM(DRUM_PRESETS),
     #if !MASHINA_SYNTH_ONLY
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = drum_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = drum_render,
+#endif
+
 #else
     
 #endif
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .amp = drum_amp,
+#endif
+
     .knob = {P_E0, P_E1, P_E2, P_E3},
     .poly = DV_NLANE12,
     .oneshot = 1,
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .keys = drum_keys,
+#endif
+
 };

@@ -374,7 +374,15 @@ static const engine_t ENG_PHASE = {
     },
     .presets = PHASE_PRESETS,
     .npresets = NELEM(PHASE_PRESETS),
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = phase_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = phase_dispatch,
+#endif
+
     .knob = {P_E2, P_E3, P_E4, P_REL},
 };

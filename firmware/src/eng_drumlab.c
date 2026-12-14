@@ -282,12 +282,24 @@ static const engine_t ENG_DRUMLAB = {
     .presets = DRUMLAB_PRESETS,
     .npresets = NELEM(DRUMLAB_PRESETS),
     #if !MASHINA_SYNTH_ONLY
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = drumlab_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = drumlab_render,
+#endif
+
 #else
     
 #endif
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .amp = drumlab_amp,
+#endif
+
     .knob = {P_E0, P_E2, P_E4, P_E6},
     .poly = NVOICE,
     .oneshot = 1,

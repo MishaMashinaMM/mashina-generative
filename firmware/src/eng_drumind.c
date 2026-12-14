@@ -320,9 +320,13 @@ static const engine_t ENG_DRUMIND = {
     },
     .presets=IND_PRESETS,.npresets=NELEM(IND_PRESETS),
     #if !MASHINA_SYNTH_ONLY
+    #if !MASHINA_GENERATIVE_PLATFORM
     .note_on=ind_note_on,.render=ind_render,.amp=ind_amp,
+#endif
 #else
+#if !MASHINA_GENERATIVE_PLATFORM
     .amp=ind_amp,
+#endif
 #endif
     .knob={P_E0,P_E2,P_E3,P_E5},.poly=NVOICE,.oneshot=1
 };

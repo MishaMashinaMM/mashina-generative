@@ -784,11 +784,31 @@ static const engine_t ENG_FORMANT = {
     },
     .presets = FORMANT_PRESETS,
     .npresets = NELEM(FORMANT_PRESETS),
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = formant_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = formant_dispatch,
+#endif
+
     .knob = {P_E0, P_E4, P_E5, P_E2},
     .poly = 4,
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .desc = formant_desc,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .block = formant_block,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .amp = formant_amp,
+#endif
+
 };

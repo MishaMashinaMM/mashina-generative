@@ -432,9 +432,21 @@ static const engine_t ENG_NOISE = {
     },
     .presets = NOISE_PRESETS,
     .npresets = NELEM(NOISE_PRESETS),
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = noise_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = noise_dispatch,
+#endif
+
     .knob = {P_E2, P_E3, P_E1, P_REL},
     .keep = 0xF3,                /* the filter, the colour poles */
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .desc = noise_desc,
+#endif
+
 };

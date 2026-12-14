@@ -14,3 +14,5 @@ application binary, updater or installer. Packaging remains disabled.
 Actual procedural transport/generator, native project format and UI are not
 yet integrated into this target application, so its measurements are not
 final capacity or hardware performance claims.
+
+The first four-track host regression passed after adapting MIDI ownership and zones. Native link at 5d9e306 exceeded the real XIP slot by 148564 bytes. Retired engine callback pointers are now pruned in the restricted configuration, while legacy metadata and helpers remain temporarily available for old UI paths. If strict linking fails, CI attempts an oversized **diagnostic-only** link with a separate temporary script, lists the largest retained symbols, removes the diagnostic ELF and still fails the target gate. The actual linker map and package limits are unchanged.

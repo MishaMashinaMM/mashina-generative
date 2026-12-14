@@ -320,8 +320,16 @@ static const engine_t ENG_BRASS = {
     },
     .presets = BRASS_PRESETS,
     .npresets = NELEM(BRASS_PRESETS),
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = brass_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = brass_dispatch,
+#endif
+
     .knob = {P_E1, P_E2, P_E3, P_E6},
     .poly = 4,
 };

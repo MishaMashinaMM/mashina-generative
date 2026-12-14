@@ -202,7 +202,15 @@ static const engine_t ENG_ATMOS = {
     },
     .presets = ATMOS_PRESETS,
     .npresets = NELEM(ATMOS_PRESETS),
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .note_on = atmos_note_on,
+#endif
+
+
+#if !MASHINA_GENERATIVE_PLATFORM
     .render = atmos_dispatch,
+#endif
+
     .knob = {P_E1, P_E4, P_LN8, P_LN9}
 };
