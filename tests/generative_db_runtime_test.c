@@ -6,9 +6,9 @@ static uint8_t flash[SS_PHYS*SS_PAGE],wire[GB_PATTERN_MAX];
 static ss_store store;
 static gr_workspace w;
 static unsigned denied,erases,programs;
-static int cut=-1,read_fail;
+static int cut=-1,read_fail,erase_fail=-1;
 static int rd(void *c,uint32_t o,void *d,uint32_t n){(void)c;if(read_fail||o>sizeof flash||n>sizeof flash-o)return -1;memcpy(d,flash+o,n);return 0;}
-static int er(void *c,uint8_t p){(void)c;erases++;memset(flash+p*SS_PAGE,255,SS_PAGE);return 0;}
+static int er(void *c,uint8_t p){(void)c;erases++;if((int)p==erase_fail){memset(flash+p*SS_PAGE,255,SS_PAGE/2);return -1;}memset(flash+p*SS_PAGE,255,SS_PAGE);return 0;}
 static int pr(void *c,uint32_t o,const void *d,uint32_t n){(void)c;const uint8_t *p=d;int fail=(int)++programs==cut;if(fail)n/=2;for(unsigned i=0;i<n;i++){assert((flash[o+i]&p[i])==p[i]);flash[o+i]&=p[i];}return fail?-1:0;}
 static int noer(void *c,uint8_t p){(void)c;(void)p;denied++;return -1;}
 static int nopr(void *c,uint32_t o,const void *d,uint32_t n){(void)c;(void)o;(void)d;(void)n;denied++;return -1;}
@@ -60,6 +60,22 @@ int main(void){
     assert(!gbr_save_new(&store,&w,wire,sizeof wire,&fresh)&&fresh==31);
     assert(!gbr_load(&store,12,&w,wire,sizeof wire)&&w.pattern.bpm==120);
     assert(!gbr_load(&store,31,&w,wire,sizeof wire)&&w.pattern.bpm==140);
-    puts("Read-only database browse and atomic active-pattern load passed");
+    /* Confirmed migration cannot erase an existing valid database. */
+    unsigned e0=erases,p0=programs;
+    assert(gb_clean_initialize(&store,rw,1)==SS_BUSY&&erases==e0&&programs==p0);
+    assert(!gbr_load(&store,31,&w,wire,sizeof wire));
+    memset(flash,0x35,sizeof flash);e0=erases;p0=programs;
+    assert(gb_clean_initialize(&store,rw,0)==SS_BAD&&erases==e0&&programs==p0);
+    read_fail=1;assert(gb_clean_initialize(&store,rw,1)==SS_IO&&erases==e0&&programs==p0);read_fail=0;
+    erase_fail=40;
+    assert(gb_clean_initialize(&store,rw,1)==SS_IO&&programs==p0);
+    assert(gb_open(&store,ro)==SS_BAD);
+    erase_fail=-1;
+    assert(!gb_clean_initialize(&store,rw,1));
+    gb_stats stats;assert(!gb_measure(&store,&stats)&&stats.free==SS_BYTES&&!stats.patterns);
+    for(unsigned i=SS_PAGE;i<sizeof flash;i++)assert(flash[i]==255);
+    e0=erases;p0=programs;
+    assert(gb_clean_initialize(&store,rw,1)==SS_BUSY&&erases==e0&&programs==p0);
+    puts("Read-only browse, atomic load, and explicitly confirmed incompatible-media initialization passed");
     return 0;
 }

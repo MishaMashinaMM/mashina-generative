@@ -205,6 +205,7 @@ static void grdb_service(void);
 static void grdb_switch_type(void);
 static void grdb_save_new(void);
 static void grdb_init_blank(void);
+static void grdb_init_confirmed(void);
 #endif
 #endif
 #if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME

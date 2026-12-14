@@ -2205,11 +2205,34 @@ static void ui_input(void)
     int32_t preset=panel_enc(EN_PRESET);
 #if GR_NATIVE_SONG && !FELUCCA_OTA
     if(grweb_upload_active()){
+        gui_clean_cancel();
         if((held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
         (void)fm1_input_note_edges();return;
     }
 #endif
 #if GR_NATIVE_SONG
+    if(gui_clean){
+        const uint32_t confirm=(1u<<panel.btn[B_REC])|(1u<<panel.btn[B_SAVE]);
+        if(gr_running||gr_request||gr_song_mode||grdb_status!=GB_NOT_BLANK||
+           (held&~confirm)||(pressed&~confirm)||select||algo||preset||d[0]||d[1]||d[2]||d[3]||
+           fm1_ms-gui_clean_since>20000u)gui_clean_cancel();
+        else if(gui_clean_shown){
+            if(!held){gui_clean_released=1;gui_clean_hold=0;}
+            else if(gui_clean_released&&held==confirm){
+                if(!gui_clean_hold)gui_clean_hold=fm1_ms;
+                else if(fm1_ms-gui_clean_hold>=3000u){
+                    gui_clean_cancel();
+                    grdb_init_confirmed();
+                }
+            }else gui_clean_hold=0;
+        }
+        (void)fm1_input_note_edges();return;
+    }
+    if(gui_page==GUI_DB&&grdb_status==GB_NOT_BLANK&&!gr_running&&!gr_request&&!gr_song_mode&&
+       pressed==(1u<<panel.btn[B_REC])&&held==(1u<<panel.btn[B_REC])){
+        gui_clean=1;gui_clean_shown=gui_clean_released=0;gui_clean_since=fm1_ms;gui_clean_hold=0;
+        (void)fm1_input_note_edges();return;
+    }
     if(pressed&(1u<<panel.btn[B_EDIT]))gui_open(GUI_SOUND);
     if(pressed&(1u<<panel.btn[B_FX])){gui_page=GUI_SOUND;gui_sub[GUI_SOUND]=7;}
 #endif

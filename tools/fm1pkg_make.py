@@ -108,6 +108,7 @@ def sdk_file(rel):
         raise SystemExit(f"fm1pkg_make: {path}: {e.strerror}. Set AC79_SDK to a JieLi AC79 SDK checkout.")
 
 
+GENERATIVE_LAYOUT_TAG = b"MASHINA-GENERATIVE-GDB1-ABI-01".ljust(32, b"\x00")
 LIB96_LAYOUT_TAG = b"MASHINA-FM1-LIB96-MPS2-ABI-0001".ljust(32, b"\x00")
 LIB96_CLEAN_TEST_TAG = b"MASHINA-FM1-LIB96-CLEAN-TEST-01".ljust(32, b"\x00")
 

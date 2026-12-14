@@ -129,7 +129,11 @@ static int grdb_can_write(void){
 }
 static int grdb_erase(void *ctx,uint8_t sector){
     (void)ctx;
-    if(grdb_init_busy||!grdb_can_write()||sector>=SS_PHYS)return -1;
+    if(sector>=SS_PHYS)return -1;
+    if(grdb_init_busy){
+        if(grdb_init_busy!=2||!grdb_write_busy||gr_running||gr_request||gr_song_mode||grdb_store.ready)return -1;
+    }else if(!grdb_can_write())return -1;
+    fm1_wdt_feed();
     uint32_t off=FL_DATA_LO+(uint32_t)sector*SS_PAGE,took;
     uint32_t stage=flash_checkpoint_begin(DBG_FLASH_ERASE);
     lcd_sync();
@@ -160,24 +164,28 @@ static int grdb_prog(void *ctx,uint32_t off,const void *src,uint32_t n){
     irq_restore(f);flash_checkpoint_end(stage);
     return rc;
 }
-static void grdb_init_blank(void){
+static void grdb_initialize(int clean){
     if(gr_running||gr_request||gr_song_mode||grdb_write_busy||grdb_store.ready)return;
+    if(clean&&grdb_status!=GB_NOT_BLANK)return;
     lcd_sync();
     uint32_t f=irq_save(),id=FL_FAR(fl_jedec_ram)();
     irq_restore(f);
     if(id!=0x856014u&&id!=0xB36014u){grdb_status=SS_IO;return;}
-    ss_io io={0,grdb_read,grdb_no_erase,grdb_prog};
-    f=irq_save();grdb_write_busy=1;grdb_init_busy=1;RING_PUBLISH();
+    ss_io io={0,grdb_read,clean?grdb_erase:grdb_no_erase,grdb_prog};
+    f=irq_save();grdb_write_busy=1;grdb_init_busy=clean?2u:1u;RING_PUBLISH();
     gr_silence();audio_silence();irq_restore(f);
-    grdb_status=gb_init_blank(&grdb_store,io);
+    grdb_status=clean?gb_clean_initialize(&grdb_store,io,1):gb_init_blank(&grdb_store,io);
     f=irq_save();grdb_init_busy=0;grdb_hal_write_gate=0;
     gr_discard_input();RING_PUBLISH();grdb_write_busy=0;irq_restore(f);
     if(!grdb_status){
         grdb_store.io.erase=grdb_erase;
-        grdb_selected=grdb_loaded=0;grdb_type=GB_PATTERN;
+        grdb_selected=grdb_loaded=grdb_profile_id=grdb_song_id=0;grdb_type=GB_PATTERN;
+        memset(&grdb_song,0,sizeof grdb_song);grdb_song_dirty=0;
         grdb_status=gb_measure(&grdb_store,&grdb_stats);
     }
 }
+static void grdb_init_blank(void){grdb_initialize(0);}
+static void grdb_init_confirmed(void){grdb_initialize(1);}
 static void grdb_save_new(void){
     if(gr_running||gr_request||gr_song_mode||!grdb_store.ready||grdb_status!=SS_OK)return;
     uint16_t id=0;

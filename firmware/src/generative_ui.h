@@ -22,6 +22,12 @@ static gui_field gui_enum(const char *label,unsigned value,unsigned max,const ch
 }
 static unsigned gui_track(void){return song.sel%4u;}
 #if GR_NATIVE_SONG
+/* First-install confirmation state: warning must have been drawn, all
+ * buttons released, then a fresh REC+SAVE hold for three seconds.
+ * A different key, encoder motion, timeout or upload cancels it. */
+static uint8_t gui_clean,gui_clean_shown,gui_clean_released;
+static uint32_t gui_clean_since,gui_clean_hold;
+static void gui_clean_cancel(void){gui_clean=gui_clean_shown=gui_clean_released=0;gui_clean_hold=0;}
 static uint8_t gui_pad[4],gui_custom[4];
 static const char *const gui_engines[]={"ANALOG","FM6","LOFI","DRUM"};
 static const char *const gui_pads[]={"KICK","SNARE","CLAP","RIM","CLOSED","OPEN","PEDAL","RIDE","CRASH","SPLASH","LOW TOM","MID TOM","HIGH TOM","COWBELL","SHAKER","CLAVE"};

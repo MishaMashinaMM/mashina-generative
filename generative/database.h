@@ -54,6 +54,28 @@ static int gb_init_blank(ss_store *s,ss_io io){
        ss_program(s,SS_PAGE-4u,mark,4))return SS_IO;
     return gb_open(s,io);
 }
+/* Explicit incompatible-media initialization. Never reset a valid GDB1
+ * store (even one with a pending transaction), and never interpret an I/O
+ * failure as authorization to erase. Confirmed first-install only.
+ * Inspect all media before touching it; erase/verify each physical sector.
+ * No GDB1 root is published until the entire region is erased. A failure
+ * leaves the operation incomplete; retry requires fresh confirmation. */
+static int gb_clean_initialize(ss_store *s,ss_io io,int confirmed){
+    if(!confirmed||!s||!io.read||!io.erase||!io.prog)return SS_BAD;
+    int rc=ss_open(s,io);
+    if(!rc)return SS_BUSY;
+    if(rc!=SS_BAD)return rc;
+    for(unsigned p=0;p<SS_PHYS;p++)
+        if(io.read(io.ctx,p*SS_PAGE,s->scratch,SS_PAGE))return SS_IO;
+    for(unsigned p=0;p<SS_PHYS;p++){
+        if(io.read(io.ctx,p*SS_PAGE,s->scratch,SS_PAGE))return SS_IO;
+        unsigned i=0;while(i<SS_PAGE&&s->scratch[i]==255u)i++;
+        if(i==SS_PAGE)continue;
+        if(io.erase(io.ctx,(uint8_t)p)||io.read(io.ctx,p*SS_PAGE,s->scratch,SS_PAGE))return SS_IO;
+        for(i=0;i<SS_PAGE;i++)if(s->scratch[i]!=255u)return SS_IO;
+    }
+    return gb_init_blank(s,io);
+}
 static int gb_save_pattern(ss_store *s,uint16_t id,const gp_pattern *p,uint8_t *buf,size_t cap){
     size_t n;int rc;
     if(!gb_ready(s)||!id)return SS_BAD;

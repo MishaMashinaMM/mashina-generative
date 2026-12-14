@@ -2601,6 +2601,22 @@ static void ui_draw(void)
     static gui_field old[4];
     static int old_error=999,old_db=999;
     static unsigned old_cursor=65535u;
+#if GR_NATIVE_SONG
+    if(gui_clean){
+        if(!gui_clean_shown){
+            lcd_fill(0,0,240,240,T_BG);
+            draw_text_line(0,24,240,&AF_M,"ERASE OLD STORAGE?",T_THEME,T_BG,1);
+            draw_text_line(0,62,240,&AF_M,"73 SECTORS / 292 KiB",T_TEXT,T_BG,1);
+            draw_text_line(0,89,240,&AF_S,"OLD DATA WILL BE LOST",T_TEXT,T_BG,1);
+            draw_text_line(0,109,240,&AF_S,"BACK UP BEFORE CONTINUING",T_TEXT,T_BG,1);
+            draw_text_line(0,145,240,&AF_S,"RELEASE ALL BUTTONS",T_THEME,T_BG,1);
+            draw_text_line(0,165,240,&AF_M,"REC + SAVE 3 SEC",T_THEME,T_BG,1);
+            draw_text_line(0,212,240,&AF_S,"OTHER KEY / KNOB CANCELS",T_MID,T_BG,1);
+            lcd_sync();gui_clean_shown=1;old_page=255;
+        }
+        return;
+    }
+#endif
     unsigned t=gui_track(),pg=gui_sub[gui_page],dirty=gui_dirty();
     int change=old_page!=gui_page||old_sub!=pg||old_track!=t;
     int db=0;
@@ -2667,7 +2683,7 @@ static void ui_draw(void)
         old_cursor=cursor;
         char footer[32]="T1  SELECT TRACK";footer[1]=(char)('1'+t);
         const char *msg=gr_midi_fault&&gr_error?"MIDI QUEUE / LINK ERROR":gr_error==GG_FULL?"PATTERN FULL":gr_error?"CHECK RULES / LOCKS / MIDI":gui_page==GUI_DB?
-            db==-30?"NONBLANK: REFUSED":db?"HOME: SCAN / GLO+HOME: INIT":"SELECT ID / SAVE LOAD":
+            db==-30?"NONBLANK / REC: CLEAN INIT":db?"HOME: SCAN / GLO+HOME: INIT":"SELECT ID / SAVE LOAD":
             gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":gui_page==GUI_SOUND?"EDIT SOUND / PRESET SELECT":"REC: GENERATE / PLAY: LOOP";
         if(gui_page==GUI_NOTE){
             char n[12];fmt_int(n,(int32_t)gui_note_clamp(t)+1);
