@@ -26,3 +26,6 @@ Project/preset/kit objects, flash ownership, index, compaction, wear,
 actual read/write timing, Web Library transfers and recovery UX remain
 pending. Host fault tests simulate partial erase/program interruptions;
 do not imply measured NOR durability on FM1.
+
+## Song playback staging
+The portable song player uses two caller-owned event images and a reusable decode buffer, with next-row foreground prefetch. Repeated patterns reuse the active image. Song BPM applies unless a row overrides it; transpose applies only to melodic tracks; drum notes retain exact GM assignments. No flash reads, regeneration or allocation in the audio consumer. Missing prefetch stops cleanly with an underrun error. The caller must serialize publication and prevent edits while playback is active. Initial tests exercise finite repeats, looping, tempo transitions, mute, transpose and read-free playback. The second event buffer and storage workspace are not yet linked into the device: RAM overlay/streaming and concurrency audit are required. Measured simulated capacity at 3ece9ce: 862 patterns of 64 short grid-aligned notes, no other objects, 262048 bytes used. All 21 interrupted-save cases recovered. This is a fixture result, not a guaranteed capacity for projects containing presets, kits, profiles and songs.
