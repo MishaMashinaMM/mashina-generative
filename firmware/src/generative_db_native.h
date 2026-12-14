@@ -46,6 +46,7 @@ static void grdb_prepare_draft(void){
     }
     grdb_player.image[0]=(gt_image){gr_work.events,GR_EVENTS,0,0,0};
     grdb_player.image[1]=(gt_image){grdb_next_events,GR_EVENTS,0,0,0};
+    grdb_player.midi_strict=gr_output!=GR_OUT_INTERNAL;
     grdb_status=gs_prepare(&grdb_player,&grdb_store,&grdb_song,route,drums,&grdb_scratch,grdb_wire,sizeof grdb_wire);
     if(grdb_status){grdb_restore_pattern();return;}
     RING_PUBLISH();gr_song_mode=1u;

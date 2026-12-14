@@ -5,11 +5,12 @@
 enum { GUI_GLOBAL, GUI_PART, GUI_ACTION, GUI_MIX, GUI_DB, GUI_PLAY, GUI_SOUND, GUI_NOTE, GUI_SONG, GUI_N };
 enum { GUI_GENERATE, GUI_REGEN, GUI_VARIATION, GUI_MUTATE, GUI_CONTINUE };
 static uint8_t gui_page,gui_sub[GUI_N],gui_action,gui_amount=25,gui_extra=1;
-static const uint8_t gui_pages[GUI_N]={3,4,1,2,1,1,12,1,2};
+static const uint8_t gui_pages[GUI_N]={3,4,1,3,1,1,12,1,2};
 static const char *const gui_page_name[GUI_N]={"GLOBAL RULES","TRACK RULES","COMPOSE","MIXER","LIBRARY","PLAYBACK","SOUND","NOTE EDIT","SONG EDIT"};
 static const char *const gui_roles[]={"OFF","BASS","LEAD","PAD","CHORD","ARP","COUNTER","TEXTURE","DRUMS"};
 static const char *const gui_scales[]={"MAJOR","MINOR","DORIAN","MIXOLYD","PHRYG","LYDIAN","LOCRIAN"};
 static const char *const gui_roots[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+static const char *const gui_outputs[]={"INTERNAL","BOTH","USB MIDI"};
 static const char *const gui_actions[]={"GENERATE","REGEN","VARIATION","MUTATE","CONTINUE"};
 static const char *const gui_types[]={"","PATTERN","SONG","PROFILE","SOUND","PROJECT"};
 typedef struct {const char *label,*name;uint32_t value,min,max;uint8_t hex;} gui_field;
@@ -269,6 +270,12 @@ static gui_field gui_get(unsigned k){
             if(k==2)return gui_number("PAN",trk[t].p[P_PAN]+64,0,127);
             return (gui_field){"MUTE",trk[t].p[P_MUTE]?"ON":"OFF",!!trk[t].p[P_MUTE],0,1,0};
         }
+        if(pg==2){
+            if(k==0)return gui_enum("OUTPUT",gr_output,2,gui_outputs);
+            if(k==1)return (gui_field){"USB",usb.config?"LINK":"NONE",0,0,0,0};
+            if(k==2)return (gui_field){"MIDI",gr_midi_fault?"ERROR":"READY",0,0,0,0};
+            return (gui_field){"PORT","USB",0,0,0,0};
+        }
         if(k==0)return gui_number("TRANS",midi_transpose[t]+36,0,72);
         if(k==1)return gui_number("DIST",trk[t].p[P_DIST],0,127);
         if(k==2)return gui_number("DELAY",trk[t].p[P_DLY],0,127);
@@ -330,6 +337,8 @@ static void gui_turn(unsigned k,int32_t d){
         if(!pg){
             if(k==0)midi_rx[t]=(uint8_t)v;else if(k==1)trk[t].p[P_LEVEL]=(int16_t)v;
             else if(k==2)trk[t].p[P_PAN]=(int16_t)v-64;else trk[t].p[P_MUTE]=(int16_t)v;
+        }else if(pg==2){
+            if(k==0){gr_output=(uint8_t)v;gr_error=0;}
         }else{
             if(k==0)midi_transpose[t]=(int8_t)((int)v-36);
             else{static const uint8_t ids[4]={P_TRANS,P_DIST,P_DLY,P_REV};trk[t].p[ids[k]]=(int16_t)v;}

@@ -63,6 +63,21 @@ int main(void){
     gr_edit.global.seed++;assert(!gr_edit_generate());
     gr_toggle();step();assert(gr_running);
     panic_all_req=1;step();assert(!gr_running&&!gr_work.clock.running);
+    /* Real USB queue ownership: exact routed pitches/channels; stop drains
+     * Note Offs even if the ring is congested. MIDI-only skips internal DSP. */
+    usb.config=1;mo_r=mo_w;gr_output=GR_OUT_USB;
+    assert(gr_midi_begin());
+    gr_midi_emit(1,72,99);
+    assert(mo_w-mo_r==1);
+    uint32_t pkt=midi_out_q[mo_r%MQ];
+    assert(((pkt>>8)&255u)==0x98u&&((pkt>>16)&127u)==72&&((pkt>>24)&127u)==99);
+    mo_r=mo_w;assert(gr_midi_pending());
+    mo_w=mo_r+MQ;gr_midi_emit(1,72,0);
+    assert(gr_midi_fault&&gr_midi_pending());
+    gr_midi_end();assert(gr_midi_pending());
+    mo_r=mo_w;gr_midi_drain();assert(!gr_midi_pending()&&mo_w-mo_r==1);
+    pkt=midi_out_q[mo_r%MQ];assert(((pkt>>8)&255u)==0x88u&&((pkt>>16)&127u)==72);
+    mo_r=mo_w;gr_output=GR_OUT_INTERNAL;gr_midi_fault=0;usb.config=0;
     gr_edit.global.bars=32;gr_edit.global.beats=4;gr_edit.part[2].role=GG_CHORD;gr_edit.part[2].density=100;gr_edit.part[2].playfulness=100;
     unsigned before=gr_work.image.count;assert(gr_edit_generate()==GG_FULL);
     assert(gr_work.valid&&gr_work.image.count==before);

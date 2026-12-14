@@ -78,6 +78,23 @@ static int gt_prepare(gt_image *dst,const gp_pattern *p,const gt_route route[GG_
     dst->length=(uint16_t)gp_length(p->bars,p->beats,p->unit);dst->bpm=p->bpm;
     return GG_OK;
 }
+/* A MIDI channel has one owner for each pitch. Internal tracks can share
+ * channels, but their simultaneous identical notes cannot be represented
+ * unambiguously by a MIDI 1.0 stream (or our static MIDI exporter). */
+static int gt_midi_compatible(const gt_image *im,const gt_route route[4]){
+    uint8_t active[4][16]={{0}};
+    if(!im||!route||im->count>im->capacity)return 0;
+    for(unsigned t=0;t<4;t++)if(route[t].channel<1||route[t].channel>16)return 0;
+    for(size_t i=0;i<im->count;i++){
+        gt_event e=im->events[i];unsigned t=gt_track(e),p=gt_pitch(e),mask=1u<<(p&7u);
+        if(gt_vel(e)){
+            for(unsigned u=0;u<4;u++)
+                if(route[t].channel==route[u].channel&&(active[u][p>>3]&mask))return 0;
+            active[t][p>>3]|=(uint8_t)mask;
+        }else active[t][p>>3]&=(uint8_t)~mask;
+    }
+    return 1;
+}
 static void gt_emit(gt_clock *c,unsigned tick,gt_sink sink,void *ctx){
     while(c->pos<c->image->count&&c->image->events[c->pos].tick<=tick){
         gt_event e=c->image->events[c->pos++];

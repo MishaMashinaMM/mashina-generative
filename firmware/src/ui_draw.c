@@ -2661,7 +2661,7 @@ static void ui_draw(void)
     if(change||old_error!=gr_error||old_db!=db||old_dirty!=dirty||old_cursor!=cursor){
         old_cursor=cursor;
         char footer[32]="T1  SELECT TRACK";footer[1]=(char)('1'+t);
-        const char *msg=gr_error==GG_FULL?"PATTERN FULL":gr_error?"CHECK RULES / LOCKS":gui_page==GUI_DB?
+        const char *msg=gr_midi_fault&&gr_error?"MIDI QUEUE / LINK ERROR":gr_error==GG_FULL?"PATTERN FULL":gr_error?"CHECK RULES / LOCKS / MIDI":gui_page==GUI_DB?
             db==-30?"NONBLANK: REFUSED":db?"HOME: SCAN / GLO+HOME: INIT":"SELECT ID / SAVE LOAD":
             gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":gui_page==GUI_SOUND?"EDIT SOUND / PRESET SELECT":"REC: GENERATE / PLAY: LOOP";
         if(gui_page==GUI_NOTE){

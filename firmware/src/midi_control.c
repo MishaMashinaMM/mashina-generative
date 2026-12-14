@@ -221,7 +221,11 @@ static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
                 mask &= ~(1u << i);
                 continue;
             }
-            pitch = (int32_t)note + ((drum_track(t) || t->eng_req == ENGI_DRUMLAB) ? 0 : midi_transpose[i]);
+            int drum_input=drum_track(t)||t->eng_req==ENGI_DRUMLAB;
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+            if(t->eng_req==ENGI_DRUMAC)drum_input=1;
+#endif
+            pitch = (int32_t)note + (drum_input ? 0 : midi_transpose[i]);
             if (pitch < 0 || pitch > 127) {
                 mask &= ~(1u << i); /* out-of-range notes do not acquire ownership */
                 continue;

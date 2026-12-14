@@ -13,7 +13,7 @@ typedef struct {
     ss_store *store;
     const gb_song *song;
     gt_route routes[GG_TRACKS];
-    uint8_t drum_mask;
+    uint8_t drum_mask,midi_strict;
     uint32_t generation;
     gt_image image[2];
     uint16_t row,repeat,pass,next_row;
@@ -42,6 +42,7 @@ static int gs_load(gs_player *p,unsigned row,unsigned slot,gp_pattern *scratch,u
         }
     }
     rc=gt_prepare(&p->image[slot],scratch,route);
+    if(!rc&&p->midi_strict&&!gt_midi_compatible(&p->image[slot],route))return SS_BAD;
     return rc==GG_OK?SS_OK:rc==GG_FULL?SS_FULL:SS_BAD;
 }
 static int gs_has_next(const gs_player *p){

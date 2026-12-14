@@ -10,6 +10,15 @@ static void receive(void *ctx,unsigned t,unsigned p,unsigned v){
     else {assert(c->active[t][p]);c->active[t][p]=0;c->off++;}
 }
 int main(void){
+    gt_event share_events[4]={gt_pack(0,0,60,100),gt_pack(1,1,60,90),gt_pack(2,0,60,0),gt_pack(3,1,60,0)};
+    gt_image share={share_events,4,4,4,120};
+    gt_route share_routes[4]={{1,0,0},{1,0,0},{3,0,0},{10,0,0}};
+    assert(!gt_midi_compatible(&share,share_routes));
+    share_routes[1].channel=2;assert(gt_midi_compatible(&share,share_routes));
+    share_routes[1].channel=1;
+    share_events[1]=gt_pack(1,0,60,0);share_events[2]=gt_pack(1,1,60,90);
+    assert(gt_midi_compatible(&share,share_routes));
+
     assert(sizeof(gt_event)==4);
     for(unsigned t=0;t<4;t++)for(unsigned p=0;p<128;p++)for(unsigned v=0;v<128;v++){
         gt_event e=gt_pack(65535,t,p,v);assert(e.tick==65535&&gt_track(e)==t&&gt_pitch(e)==p&&gt_vel(e)==v);
