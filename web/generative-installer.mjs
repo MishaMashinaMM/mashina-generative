@@ -7,7 +7,7 @@ let busy=false;
 const status=t=>$("status").textContent=t;
 const log=t=>{$("log").textContent+=t+"\n";};
 function state(){for(const id of ["install","resume"])$(id).disabled=busy||!$("confirm").checked;}
-$("confirm").onchange=state;
+$("confirm").onchange=()=>{state();if(!busy)status($("confirm").checked?"Ready — select Verify and install or Resume.":"Waiting for confirmation.");};
 async function run(resume){
     if(busy||!$("confirm").checked)return;busy=true;state();$("log").textContent="";
     try{
@@ -32,4 +32,4 @@ async function run(resume){
     }catch(e){status("Stopped: "+e.message);log(e.stack||e.message);}
     finally{busy=false;state();}
 }
-$("install").onclick=()=>run(false);$("resume").onclick=()=>run(true);state();
+$("install").onclick=()=>run(false);$("resume").onclick=()=>run(true);$("confirm").onchange();

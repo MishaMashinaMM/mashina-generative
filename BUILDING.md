@@ -4,4 +4,4 @@ Development source only. The ordinary inherited `tools/build.py` package entry r
 
 No public installer, stock-device migration guarantee, or physical device validation yet. See [storage and ownership notes](generative/STORAGE.md) and [development implementation notes](generative/README.md).
 
-For Web Library development, serve the repository root with `python3 -m http.server 8000` and open `http://localhost:8000/web/generative-library.html`. No legacy installer or emulator should be used as a GENERATIVE installer.
+For Web Library development, serve the repository root with `python3 tools/serve_installer.py --directory .` and open `http://127.0.0.1:8000/web/generative-library.html`. No legacy installer or emulator should be used as a GENERATIVE installer.

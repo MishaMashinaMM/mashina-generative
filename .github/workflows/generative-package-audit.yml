@@ -2,7 +2,7 @@ name: GENERATIVE isolated hardware-test package
 on:
   push:
     branches: [main]
-    paths: ['firmware/**','generative/**','tools/build.py','tools/fm1pkg_make.py','tools/generative_package_audit.py','.github/workflows/generative-package-audit.yml','tests/ldr_test.c','tests/ota_test.c','web/generative-installer*']
+    paths: ['firmware/**','generative/**','tools/build.py','tools/fm1pkg_make.py','tools/generative_package_audit.py','.github/workflows/generative-package-audit.yml','tests/ldr_test.c','tests/ota_test.c','web/generative-installer*','tools/serve_installer.py','tests/installer_server_test.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -71,6 +71,8 @@ jobs:
           cp build/upstream-x0x/tools/gen_drum_samples.py preview/source-assets/
           printf '%s\n' "Corresponding source: https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" "Pinned X0X source: https://github.com/charlesvestal/fm1-x0x/tree/37dbb026c7445a04f01b1c77e23fbdf8d362450e" > preview/SOURCE.txt
           git archive --format=tar.gz --output="$PWD/preview/source.tar.gz" HEAD
+          cp tools/serve_installer.py preview/serve.py
+          python3 tests/installer_server_test.py
           node --check web/generative-installer.mjs
           cp generative/DEVICE-TEST.md preview/READ-ME-FIRST.md
           rm -f /tmp/generative-audit.fwsc
