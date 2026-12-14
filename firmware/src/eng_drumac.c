@@ -551,13 +551,20 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
     a->body = body > 0 ? body : 0; a->transient = trans > 0 ? trans : 0;
     if (a->body < 100) a->active = 0;
 }
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+#include "generative_hybrid_voice.h"
+#endif
 static const preset_t AC_PRESETS[] = {
     {"KRIPKE-1", {64, 64, 85, 80, 92, 87, 65, 64}, {0, 127, 127, 127}, 0, TAG(DRUM)},
     {"KRIPKE-2", {64, 105, 65, 95, 68, 93, 54, 64}, {0, 127, 127, 127}, 0, TAG(DRUM)},
     {"KRIPKE-3", {64, 28, 119, 88, 108, 102, 98, 64}, {0, 127, 127, 127}, 0, TAG(DRUM)},
 };
 static const engine_t ENG_DRUMAC = {
+    #if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+    .name = "DRUM",
+#else
     .name = "DRUM-AC",
+#endif
     .page_title = {"SHELL", "METAL"},
     .edit = {
         {"TUNE", F_PCT, 0, 127, 64, 0, 0},
@@ -572,12 +579,21 @@ static const engine_t ENG_DRUMAC = {
     .presets = AC_PRESETS,
     .npresets = NELEM(AC_PRESETS),
     #if !MASHINA_SYNTH_ONLY
+    #if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+    .note_on = gh_note_on,
+    .render = gh_render,
+    #else
     .note_on = ac_note_on,
     .render = ac_render,
+    #endif
 #else
     
 #endif
+    #if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+    .amp = gh_amp,
+    #else
     .amp = ac_amp,
+    #endif
     .knob = {P_E1, P_E2, P_E3, P_E5},
     .poly = NVOICE,
     .oneshot = 1,

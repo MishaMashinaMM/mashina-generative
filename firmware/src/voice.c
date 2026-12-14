@@ -393,7 +393,12 @@ static __attribute__((noinline)) uint32_t voice_weight(const track_t *t)
     case ENGI_LOFI: case ENGI_NOISE: return 3u;
     case ENGI_FM6: return 6u;
     case ENGI_VOICE: case ENGI_BRASS: case ENGI_ATMOS: return 5u;
-    case ENGI_DRUMAC: return 6u;
+    case ENGI_DRUMAC:
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+        return 8u; /* provisional conservative mixed-kernel weight */
+#else
+        return 6u;
+#endif
     case ENGI_DRUMIND: return 5u;
     case ENGI_ANALOG:
         /* Only a single plain triangle/sine oscillator, no wave morph,
@@ -1164,6 +1169,15 @@ static void trk_note_on_raw(track_t *t, uint32_t note, uint32_t vel)
             vel = drum_perf_velocity(ti, lane, vel);
         }
     }
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+    if (t->engine == ENGI_DRUMAC) {
+        unsigned pad=gd_index(note);
+        if(pad>=GD_PADS)return;
+        if(pad==GD_CH||pad==GD_PEDAL)
+            for(i=0;i<NVOICE;i++)if(t->v[i].active&&gd_index(t->v[i].note)==GD_OH)
+                voice_kill(&t->v[i]);
+    }
+#else
     if (t->engine == ENGI_DRUMAC && ac_kind(note) == AC_HAT_C) {
         /* Choke across octaves too: closed hat kills only open-hat tails,
          * preserving independent crash and ride cymbals. */
@@ -1171,6 +1185,7 @@ static void trk_note_on_raw(track_t *t, uint32_t note, uint32_t vel)
             if (t->v[i].active && ac_kind(t->v[i].note) == AC_HAT_O)
                 voice_kill(&t->v[i]);
     }
+#endif
     mod_note(t, note, vel);                             /* the matrix's VEL / KEY / RAND */
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
@@ -1208,6 +1223,9 @@ static void trk_note_on_raw(track_t *t, uint32_t note, uint32_t vel)
 static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t ti = (uint32_t)(t - trk), lane;
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+    if(t->eng_req==ENGI_DRUMAC){if(gd_index(note)<GD_PADS)trk_note_on_raw(t,note, vel);return;}
+#endif
     if (t->eng_req == ENGI_DRUM && ti < NPART) {
         if (drum_midi_custom[ti]) {
             /* Explicit map: exact MIDI notes, including duplicate layers. */
@@ -1282,6 +1300,9 @@ static void trk_note_off_raw(track_t *t, uint32_t note)
 static void trk_note_off(track_t *t, uint32_t note)
 {
     uint32_t ti = (uint32_t)(t - trk), lane;
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+    if(t->eng_req==ENGI_DRUMAC){if(gd_index(note)<GD_PADS)trk_note_off_raw(t,note);return;}
+#endif
     if (t->eng_req == ENGI_DRUM && ti < NPART) {
         if (drum_midi_custom[ti]) {
             for (lane = 0; lane < DV_NLANE12; lane++)
