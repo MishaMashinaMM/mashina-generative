@@ -131,6 +131,18 @@ static void c9_pot(drum909_t *d,int voice,const char *name,int value)
  * crossfaded region of its own tail. No additional sample flash or RAM.
  * The loop's modest gain compensation follows the measured source decay.
  * The independent envelope controls duration even when pitch is changed. */
+#ifndef GENERATIVE_CYMBAL_DIV
+#define GENERATIVE_CYMBAL_DIV 1u
+#endif
+_Static_assert(GENERATIVE_CYMBAL_DIV==1u||GENERATIVE_CYMBAL_DIV==2u,"sample rate divisor");
+static void c9_source_rate(d9_smp_t *s){
+#if GENERATIVE_CYMBAL_DIV==2u
+    s->incf=(s->incf>>1)|((s->inc&1u)<<31);
+    s->inc>>=1;
+#else
+    (void)s;
+#endif
+}
 static int c9_long_cymbal(unsigned kind){return kind==C9_CRASH||kind==C9_RIDE||kind==C9_SPLASH;}
 static void c9_cymbal_trigger(d9_smp_t *s,float decay){
     float initial=s->out.cur;
@@ -148,7 +160,8 @@ static void c9_render_cymbal(d9_smp_t *s,const d9_bus_t *bus,int n){
     /* The pinned original samples are 43,300 and 46,999 frames.
      * Use 300..650 ms, with a 60 ms overlap; preserve the full initial
      * transient. The first and last samples of every crossfade agree. */
-    const uint32_t start=13230,end=28665,xf=2646,cycle=end-start-xf;
+    const uint32_t start=13230u/GENERATIVE_CYMBAL_DIV,end=28665u/GENERATIVE_CYMBAL_DIV,
+                   xf=2646u/GENERATIVE_CYMBAL_DIV,cycle=end-start-xf;
     const float inv=1.0f/(float)(end-start),invxf=1.0f/(float)xf;
     int m=n<s->mute?n:s->mute;
     d9_env_anchor(&s->out);
@@ -225,6 +238,7 @@ static void classic9_start_impl(classic9_hit_t *h,classic_setup_t *scratch,unsig
         ce_init(&h->edit,edit);
     }
     drum909_trigger(d,v,(float)(vel>127?127:vel)/127.0f);
+    if(v>=DR_CH)c9_source_rate(&d->smp[v-DR_CH]);
     if(c9_long_cymbal(kind))c9_cymbal_trigger(&d->smp[v-DR_CH],d->smp[v-DR_CH].decay);
     if(edit&&v==DR_BD&&(edit[CE_TUNE]!=64||pitch16)){d->bt[v].bd_base*=tune;d->bt[v].bd_df*=tune;}
     if(edit&&v==DR_RS&&edit[CE_DECAY]!=64){

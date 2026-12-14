@@ -3,7 +3,7 @@ name: GENERATIVE target compile audit (no installer)
 on:
   push:
     branches: [main]
-    paths: ['firmware/**','generative/drum.h','tools/build.py','.github/workflows/generative-target.yml']
+    paths: ['firmware/**','generative/drum.h','tools/build.py','tools/gen_compact_cymbals.py','.github/workflows/generative-target.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,7 @@ jobs:
           test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
           sh tools/fetch_ble_experiment.sh
           python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+          python3 tools/gen_compact_cymbals.py build/upstream-x0x build/classic-gen/x0x_drum_samples.h
       - name: Compile application and report linked memory (never package)
         env:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain

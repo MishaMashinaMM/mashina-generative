@@ -3,7 +3,7 @@ name: GENERATIVE hybrid drum prototype
 on:
   push:
     branches: [main]
-    paths: ['generative/drum.h', 'firmware/src/classic/**', 'tests/generative_drum_test.c', 'tests/generative_hybrid_probe.c', 'tests/generative_integrated_hybrid_test.c', 'firmware/src/generative_hybrid_voice.h', 'firmware/src/voice.c', 'firmware/src/eng_drumac.c', 'firmware/src/core.h', 'firmware/src/engines.c', '.github/workflows/generative-drums.yml']
+    paths: ['generative/**', 'firmware/src/**', 'tests/generative*', 'tests/classic_hit_test.c', 'tools/gen_compact_cymbals.py', '.github/workflows/generative-drums.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,3 +49,11 @@ jobs:
           dsp=build/upstream-x0x/firmware/src/dsp
           cc -O1 -w -ffp-contract=off -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_SYNTH_ONLY=0 -DMASHINA_HOST_TEST=1 -DMASHINA_GENERATIVE_PLATFORM=1 -DMASHINA_GENERATIVE_HYBRID=1 -Ibuild/gen -Ifirmware/src -I"$dsp" -Ibuild/classic-gen -Ifirmware/src/classic tests/generative_integrated_hybrid_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/generative-four-track
           build/generative-four-track
+      - name: Test compact cymbals with unchanged pitch and decay times
+        run: |
+          mkdir -p build/compact-gen
+          cp build/classic-gen/x0x_drum_tables.h build/compact-gen/
+          python3 tools/gen_compact_cymbals.py build/upstream-x0x build/compact-gen/x0x_drum_samples.h
+          dsp=build/upstream-x0x/firmware/src/dsp
+          cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/compact-gen -Ifirmware/src/classic tests/classic_hit_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/compact-classic-test
+          build/compact-classic-test
