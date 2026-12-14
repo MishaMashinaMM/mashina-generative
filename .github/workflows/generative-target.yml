@@ -15,10 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - profile: legacy-compact
-            lean: '0'
-            compact: '1'
-            legacy: '1'
           - profile: lean-full
             lean: '1'
             compact: '0'

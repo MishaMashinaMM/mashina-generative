@@ -4,6 +4,7 @@
  */
 enum { GUI_GLOBAL, GUI_PART, GUI_ACTION, GUI_MIX, GUI_DB, GUI_PLAY, GUI_SOUND, GUI_NOTE, GUI_SONG, GUI_N };
 enum { GUI_GENERATE, GUI_REGEN, GUI_VARIATION, GUI_MUTATE, GUI_CONTINUE };
+static uint8_t gui_refresh;
 static uint8_t gui_page,gui_sub[GUI_N],gui_action,gui_amount=25,gui_extra=1;
 static const uint8_t gui_pages[GUI_N]={3,4,1,7,1,1,12,1,2};
 static const char *const gui_page_name[GUI_N]={"GLOBAL RULES","TRACK RULES","COMPOSE","MIXER","LIBRARY","PLAYBACK","SOUND","NOTE EDIT","SONG EDIT"};

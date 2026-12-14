@@ -1,8 +1,8 @@
-name: GENERATIVE package and loader audit (no distribution)
+name: GENERATIVE isolated hardware-test package
 on:
   push:
     branches: [main]
-    paths: ['firmware/**','generative/**','tools/build.py','tools/fm1pkg_make.py','tools/generative_package_audit.py','.github/workflows/generative-package-audit.yml','tests/ldr_test.c']
+    paths: ['firmware/**','generative/**','tools/build.py','tools/fm1pkg_make.py','tools/generative_package_audit.py','.github/workflows/generative-package-audit.yml','tests/ldr_test.c','tests/ota_test.c','web/generative-installer*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,17 +41,45 @@ jobs:
           fi
           sh tools/fetch_ble_experiment.sh
           python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
-      - name: Build and simulate real package, never publish binaries
+      - name: Build and simulate real package before hardware-test packaging
         env:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
           AC79_SDK: /home/runner/fw-AC79_AIoT_SDK
         run: |
           set -o pipefail
-          trap 'rm -f /tmp/generative-audit.fwsc' EXIT
           mkdir -p measurements
           python3 tools/generative_package_audit.py /tmp/generative-audit.fwsc 2>&1 | tee measurements/package.log
           cc -O2 tests/ldr_test.c -o /tmp/ldr-test
           /tmp/ldr-test /tmp/generative-audit.fwsc /tmp/generative-audit.fwsc 0x8EA90 | tee measurements/loader.log
+          cc -O2 tests/ota_test.c -o /tmp/ota-test
+          /tmp/ota-test /tmp/generative-audit.fwsc | tee measurements/ota.log
+      - name: Assemble isolated device-test bundle
+        run: |
+          set -e
+          mkdir -p preview/web preview/generative preview/firmware preview/LICENSES preview/source-assets
+          cp /tmp/generative-audit.fwsc preview/firmware/mashina-generative-0.1-test.fwsc
+          (cd preview/firmware && sha256sum mashina-generative-0.1-test.fwsc > SHA256SUMS)
+          printf '%s\n' "$GITHUB_SHA" > preview/firmware/SOURCE_COMMIT
+          cp web/generative-installer.html preview/index.html
+          cp web/generative-installer.mjs web/fm1pkg.js web/fm1ota.js web/generative-library.html web/generative-library.mjs preview/web/
+          cp generative/*.mjs preview/generative/
+          cp LICENSE LICENSING.md preview/
+          cp LICENSES/*.txt preview/LICENSES/
+          cp build/upstream-x0x/LICENSING.md preview/source-assets/X0X-LICENSING.md
+          cp build/upstream-x0x/LICENSE preview/source-assets/X0X-LICENSE
+          cp -r build/upstream-x0x/assets/909 preview/source-assets/
+          cp build/upstream-x0x/tools/gen_drum_samples.py preview/source-assets/
+          printf '%s\n' "Corresponding source: https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" "Pinned X0X source: https://github.com/charlesvestal/fm1-x0x/tree/37dbb026c7445a04f01b1c77e23fbdf8d362450e" > preview/SOURCE.txt
+          git archive --format=tar.gz --output="$PWD/preview/source.tar.gz" HEAD
+          node --check web/generative-installer.mjs
+          cp generative/DEVICE-TEST.md preview/READ-ME-FIRST.md
+          rm -f /tmp/generative-audit.fwsc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mashina-generative-v01-device-test
+          path: preview/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -2618,7 +2618,7 @@ static void ui_draw(void)
     }
 #endif
     unsigned t=gui_track(),pg=gui_sub[gui_page],dirty=gui_dirty();
-    int change=old_page!=gui_page||old_sub!=pg||old_track!=t;
+    int change=gui_refresh||old_page!=gui_page||old_sub!=pg||old_track!=t;gui_refresh=0;
     int db=0;
 #if FELUCCA_FLASH
     db=grdb_status;
@@ -2676,6 +2676,9 @@ static void ui_draw(void)
         cv_blit(2+60*k,51);lcd_sync();
     }
     unsigned cursor=gui_page==GUI_NOTE?gui_note_clamp(t):0;
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+    unsigned armed=gr_update_armed();cursor+=armed?4096u:0;
+#endif
 #if GR_NATIVE_SONG
     if(gui_page==GUI_SONG)cursor=gui_row_clamp()+(grdb_song_dirty?2048u:0);
 #endif
@@ -2699,6 +2702,9 @@ static void ui_draw(void)
             while(*tail&&j<31)footer[j++]=*tail++;footer[j]=0;
             if(!gr_error)msg=db?"SONG ERROR / CHECK STORAGE":pg?"SAVE: NEW / PLAY":"REC: INSERT / OCT-: DELETE";
         }
+#endif
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+        if(armed)msg="UPDATE ARMED / 60 SEC";
 #endif
         draw_text_line(0,205,240,&AF_S,footer,T_TEXT,T_BG,1);
         draw_text_line(0,223,240,&AF_S,msg,T_THEME,T_BG,1);

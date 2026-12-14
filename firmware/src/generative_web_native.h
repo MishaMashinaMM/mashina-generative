@@ -7,8 +7,6 @@
 static gw_session grweb;
 static uint32_t grweb_at,grweb_reset;
 static uint8_t grweb_raw[GW_RAW],grweb_reply[GW_RAW],grweb_frame[GW_FRAME];
-static uint32_t ota_now_ms(void){return fm1_ms;}
-static void ota_idle(void){fm1_wdt_feed();}
 static int grweb_put(void *ctx,uint8_t type,uint16_t id,const uint8_t *b,uint16_t n){
     (void)ctx;int rc=SS_BAD;so_rec rec;
     if(type==GB_PATTERN){
@@ -48,6 +46,7 @@ static void grweb_service(void){
     if(grweb.active&&fm1_ms-grweb_at>10000u)grweb.active=0;
     const uint8_t *p;uint32_t n;
     if(!ota_frame_get(&p,&n))return;
+    if(n<3||p[0]!=0x7d||p[1]!=0x47||p[2]!=0x4e){ota_service();return;}
     unsigned bytes=gw_decode(p,n,grweb_raw);ota_frame_done();
     if(!bytes||grweb_raw[1]>GW_ABORT||!grweb_raw[1]||!usb.config)return;
     uint8_t cmd=grweb_raw[1];unsigned reply=0;int rc;

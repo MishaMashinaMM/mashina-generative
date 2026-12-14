@@ -466,6 +466,7 @@ static void fm1_main(void)
         felucca_dbg.stage = 1;
 #if GR_NATIVE_SONG && !FELUCCA_OTA
         grweb_service();
+        gr_update_service();
 #endif
         ui_input();
 #if defined(MASHINA_BLE_EXPERIMENT) && MASHINA_BLE_EXPERIMENT

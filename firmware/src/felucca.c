@@ -197,6 +197,8 @@ static uint16_t grdb_profile_id,grdb_song_id;
 static void grdb_prepare_draft(void);
 #if !FELUCCA_OTA
 static int grweb_upload_active(void);
+static void gr_update_arm(void);
+static int gr_update_armed(void);
 #endif
 static void grdb_song_edit(unsigned op,unsigned row,int32_t value);
 static inline uint32_t irq_save(void);
@@ -235,8 +237,8 @@ static uint8_t grdb_song_dirty;
  * The flag lives in RAM and is set only inside an IRQ-disabled window.
  * No settings, OTA, legacy preset or out-of-region writes are admitted. */
 #if GR_NATIVE_SONG
-static volatile uint8_t grdb_hal_write_gate;
-#define FL_RANGE_OK(off,n) (grdb_hal_write_gate && (n)!=0u && FL_IN(off,n,FL_DATA_LO,FL_DATA_HI))
+static volatile uint8_t grdb_hal_write_gate,gr_ota_gate;
+#define FL_RANGE_OK(off,n) ((n)!=0u && ((grdb_hal_write_gate && FL_IN(off,n,FL_DATA_LO,FL_DATA_HI)) || (gr_ota_gate && FL_IN(off,n,FL_OTA_LO,FL_OTA_HI))))
 #else
 #define FL_RANGE_OK(off,n) 0
 #endif
@@ -248,7 +250,10 @@ static volatile uint8_t grdb_hal_write_gate;
 #if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
 #include "generative_db_native.h"
 #if GR_NATIVE_SONG && !FELUCCA_OTA
+#include "ota.c"
+#include "ota_hw.c"
 #include "generative_web_native.h"
+#include "generative_update_native.h"
 #endif
 #endif
 #endif

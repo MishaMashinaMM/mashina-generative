@@ -106,3 +106,6 @@ by those owners.
 ## Radio
 
 MASHINA supports Bluetooth Low Energy MIDI using the GPL-3.0-only [Melodee](https://github.com/keremimo/melodee) / Optimist code, retrieved from a pinned revision by `tools/fetch_ble_experiment.sh`. Original source copyright notices are retained. Wi-Fi is not used.
+
+## MASHINA GENERATIVE additions
+The GENERATIVE composition, storage and transport code is GPL-3.0-only. Hybrid drum sources imported from MASHINA DRUMS and X0X, pinned at https://github.com/charlesvestal/fm1-x0x/tree/37dbb026c7445a04f01b1c77e23fbdf8d362450e. 808 derives from 8W8 (athousanddetails/Gustavo Lima); rim model after sc808 (Yoshinosuke Horiuchi/Sam Aaron, MIT). 909 derives from 9W9 and ER-99 (Matthew Cieplak), including GPL-3.0 909 hi-hat, ride and crash samples. Device-test bundles include the original WAVs, sample generation script, upstream LICENSING and LICENSE, this repository's corresponding source and pinned upstream source reference. Preserve the original source header notices. SDK material remains Apache-2.0 as above.

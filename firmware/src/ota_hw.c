@@ -12,13 +12,33 @@ static int ota_erase(uint32_t off)
     if (!ota_in_area(off, 0x1000u) || (off & 0xFFFu))
         return -8;
     audio_silence();
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+    if(!grdb_write_busy||gr_running||gr_request||gr_song_mode)return -8;
+    uint32_t irq=irq_save();FL_LED_QUIET();gr_ota_gate=1;
+    int rc=FL_FAR(fl_erase4k_ram)(off,&took);
+    gr_ota_gate=0;irq_restore(irq);fm1_wdt_feed();return rc;
+#else
     return fl_erase4k(off, &took);
+#endif
 }
 static int ota_prog(uint32_t off, const void *p, uint32_t n)
 {
     if (!ota_in_area(off, n))
         return -8;
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+    if(!grdb_write_busy||gr_running||gr_request||gr_song_mode)return -8;
+    const uint8_t *src=p;
+    while(n){
+        uint32_t k=256u-(off&255u),took;if(k>n)k=n;
+        uint32_t irq=irq_save();FL_LED_QUIET();gr_ota_gate=1;
+        int rc=FL_FAR(fl_prog_ram)(off,src,k,&took);
+        gr_ota_gate=0;irq_restore(irq);fm1_wdt_feed();
+        if(rc)return rc;off+=k;src+=k;n-=k;
+    }
+    return 0;
+#else
     return fl_write(off, p, n);
+#endif
 }
 static int ota_fread(uint32_t off, void *p, uint32_t n) { return st_read(off, p, n); }
 static void ota_show(uint32_t step, int32_t code)
