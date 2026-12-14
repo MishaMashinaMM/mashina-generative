@@ -447,6 +447,7 @@ def mmio_check():
 
 def main():
     global PRODUCT, VERSION
+    raise SystemExit("GENERATIVE development baseline: hardware packaging disabled until identity and flash map are validated")
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: vX.Y, including v0.13 (FM-1_913)")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")

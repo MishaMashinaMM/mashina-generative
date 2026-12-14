@@ -1,0 +1,17 @@
+name: GENERATIVE portable composition tests
+on:
+  push:
+    branches: [main]
+    paths: ['generative/**', 'tests/generative_compose_test.c', '.github/workflows/generative-core.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test deterministic composition core
+        run: |
+          cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all tests/generative_compose_test.c -o /tmp/generative-core
+          /tmp/generative-core
