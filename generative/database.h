@@ -6,19 +6,21 @@
 #ifndef GENERATIVE_DATABASE_H
 #define GENERATIVE_DATABASE_H
 #define SS_ROOT 0x31424447u /* GDB1 */
-#define SO_TYPE_MAX 3u
+#define SO_TYPE_MAX 5u
 #include "../studio/objects.h"
 #include "profile.h"
 #define GB_PATTERN SO_MOTIF
 #define GB_SONG SO_SONG
 #define GB_PROFILE 3u
+#define GB_SOUND 4u
+#define GB_PROJECT 5u
 #define GB_SONG_HEAD 28u
 #define GB_ROW_BYTES 8u
 #define GB_ROWS 1024u
 #define GB_PATTERN_MAX (36u+4u*256u*6u)
 typedef struct {uint16_t pattern,repeat,bpm;int8_t transpose;} gb_row;
 typedef struct {char name[17];uint16_t bpm,passes;uint8_t loop;uint16_t count;gb_row *rows;} gb_song;
-typedef struct {uint32_t used,free,largest;uint16_t patterns,songs,profiles;} gb_stats;
+typedef struct {uint32_t used,free,largest;uint16_t patterns,songs,profiles,sounds,projects;} gb_stats;
 static int gb_open(ss_store *s,ss_io io){
     int rc=ss_open(s,io);
     if(!rc&&s->cur.pending){s->ready=0;return SS_BAD;}
@@ -157,6 +159,20 @@ static int gb_delete(ss_store *s,uint8_t type,uint16_t id){
             off+=q.span;
         }
     }
+    if(type==GB_PATTERN||type==GB_SONG||type==GB_PROFILE){
+        uint32_t off=0;so_rec q;
+        while(off<SS_BYTES){
+            if((rc=so_next(s,off,&q)))return rc;
+            if(q.type==GB_PROJECT){
+                uint8_t head[28];
+                if(q.len<sizeof head)return SS_BAD;
+                if((rc=ss_read(s,q.off+SO_HEAD,head,sizeof head)))return rc;
+                if(head[0]!='G'||head[1]!='J'||head[2]!=1||head[3])return SS_BAD;
+                if(ss_u16(head+(type==GB_PATTERN?20u:type==GB_SONG?22u:24u))==id)return SS_BUSY;
+            }
+            off+=q.span;
+        }
+    }
     if((rc=so_find(s,type,id,&r)))return rc;
     return so_free_rec(s,&r);
 }
@@ -168,7 +184,7 @@ static int gb_measure(ss_store *s,gb_stats *v){
         if((rc=so_next(s,off,&r)))return rc;
         if(!r.type){v->free+=r.span;run+=r.span;if(run>v->largest)v->largest=run;}
         else{run=0;v->used+=r.span;
-            if(r.type==GB_PATTERN)v->patterns++;else if(r.type==GB_SONG)v->songs++;else v->profiles++;
+            if(r.type==GB_PATTERN)v->patterns++;else if(r.type==GB_SONG)v->songs++;else if(r.type==GB_PROFILE)v->profiles++;else if(r.type==GB_SOUND)v->sounds++;else v->projects++;
         }
         off+=r.span;
     }
