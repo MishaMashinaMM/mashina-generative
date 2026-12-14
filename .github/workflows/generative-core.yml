@@ -2,7 +2,7 @@ name: GENERATIVE portable composition tests
 on:
   push:
     branches: [main]
-    paths: ['generative/**', 'tests/generative_compose_test.c', '.github/workflows/generative-core.yml']
+    paths: ['generative/**', 'tests/generative_compose_test.c', 'tests/generative_midi_test.mjs', '.github/workflows/generative-core.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,3 +15,5 @@ jobs:
         run: |
           cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all tests/generative_compose_test.c -o /tmp/generative-core
           /tmp/generative-core
+      - name: Validate static MIDI encoding
+        run: node tests/generative_midi_test.mjs
