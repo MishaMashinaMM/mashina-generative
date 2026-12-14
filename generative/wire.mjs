@@ -130,3 +130,33 @@ export function resolveSong(input,patternBytes,routes=defaultRoutes(),options={}
 }
 export function exportPatternMidi(input,routes=defaultRoutes(),type=1){return encodeMidi(resolvePattern(input,routes),type);}
 export function exportSongMidi(input,patterns,routes=defaultRoutes(),type=1,options={}){return encodeMidi(resolveSong(input,patterns,routes,options),type);}
+
+/* GP1 canonical encoder: adaptive representation identical to C gp_encode.
+ * Native playback capacity is 256 notes per track. Do not quantize here. */
+export function encodePattern(p){
+    check(p&&typeof p==="object","pattern required");
+    const len=length(p.bars,p.beats,p.unit),bpm=int(p.bpm,20,300,"pattern BPM");
+    check(typeof p.name==="string"&&/^[ -~]{1,16}$/.test(p.name),"pattern name");
+    check(Array.isArray(p.tracks)&&p.tracks.length===4,"four tracks required");
+    const h=new Uint8Array(36),payload=[];
+    const put16=(a,o,v)=>{a[o]=v&255;a[o+1]=v>>8;};
+    const varput=(a,v)=>{while(v>=128){a.push((v&127)|128);v>>=7;}a.push(v);};
+    h.set([71,80,1,p.bars,p.beats,p.unit]);put16(h,6,bpm);
+    for(let i=0;i<p.name.length;i++)h[8+i]=p.name.charCodeAt(i);
+    for(let t=0;t<4;t++){
+        const notes=p.tracks[t];check(Array.isArray(notes),"track notes");
+        put16(h,24+2*t,int(notes.length,0,256,"track note count"));
+        let prev=0;const fixed=[],delta=[];
+        for(const n of notes){
+            check(n&&typeof n==="object","note");
+            const start=int(n.start,prev,len-1,"note start"),dur=int(n.dur,1,len-start,"duration");
+            const pitch=int(n.pitch,0,127,"pitch"),vel=int(n.vel,1,127,"velocity");
+            fixed.push(start&255,start>>8,dur&255,dur>>8,pitch,vel);
+            varput(delta,start-prev);varput(delta,dur);delta.push(pitch,vel);prev=start;
+        }
+        if(delta.length<fixed.length){h[32]|=1<<t;payload.push(delta);}
+        else payload.push(fixed);
+    }
+    const out=new Uint8Array(36+payload.reduce((n,a)=>n+a.length,0));out.set(h);
+    let at=36;for(const a of payload){out.set(a,at);at+=a.length;}return out;
+}
