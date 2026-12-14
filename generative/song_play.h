@@ -17,7 +17,7 @@ typedef struct {
     uint32_t generation;
     gt_image image[2];
     uint16_t row,repeat,pass,next_row;
-    uint8_t slot,next_ready,running;
+    uint8_t slot,next_ready,running,prepared;
     int error;
     gt_clock clock;
 } gs_player;
@@ -65,29 +65,42 @@ static int gs_prefetch(gs_player *p,gp_pattern *scratch,uint8_t *wire,size_t cap
 }
 static void gs_stop(gs_player *p,gt_sink sink,void *ctx){
     if(!p||!sink)return;
-    gt_stop(&p->clock,sink,ctx);p->running=p->next_ready=0;
+    gt_stop(&p->clock,sink,ctx);p->running=p->next_ready=p->prepared=0;
 }
-static int gs_start(gs_player *p,ss_store *store,const gb_song *song,const gt_route routes[4],
-                    unsigned drum_mask,unsigned sample_rate,gp_pattern *scratch,uint8_t *wire,size_t cap,
-                    gt_sink sink,void *ctx){
+/* Separate foreground preparation and audio-owner start. */
+static int gs_prepare(gs_player *p,ss_store *store,const gb_song *song,const gt_route routes[4],
+                    unsigned drum_mask,gp_pattern *scratch,uint8_t *wire,size_t cap){
     int rc;
     if(!p||p->running||!gb_ready(store)||!song||!song->rows||!song->count||song->count>GB_ROWS||
        song->bpm<20||song->bpm>300||!song->passes||song->passes>127||song->loop>1||
-       !routes||(drum_mask&~15u)||!sink||sample_rate<8000||sample_rate>96000||
+       !routes||(drum_mask&~15u)||
        !scratch||!wire||!p->image[0].events||!p->image[1].events||
        p->image[0].events==p->image[1].events)return SS_BAD;
     for(unsigned i=0;i<song->count;i++)if(!gb_row_ok(song->rows[i]))return SS_BAD;
     p->store=store;p->song=song;p->drum_mask=(uint8_t)drum_mask;p->generation=store->cur.gen;
     memcpy(p->routes,routes,sizeof p->routes);p->slot=0;p->row=p->repeat=p->pass=0;
-    p->next_ready=0;p->error=0;
+    p->prepared=p->next_ready=0;p->error=0;
     rc=gs_load(p,0,0,scratch,wire,cap);if(rc)return rc;
     /* Prepare the first transition before any audible events. */
     p->running=1;rc=gs_prefetch(p,scratch,wire,cap);
-    if(rc){p->running=0;p->next_ready=0;return rc;}
+    p->running=0;
+    if(rc){p->next_ready=0;return rc;}
+    p->prepared=1;return SS_OK;
+}
+static int gs_begin(gs_player *p,unsigned sample_rate,gt_sink sink,void *ctx){
+    int rc;
+    if(!p||p->running||!p->prepared)return SS_BAD;
     memset(&p->clock,0,sizeof p->clock);
     rc=gt_start(&p->clock,&p->image[0],sample_rate,1,sink,ctx);
-    if(rc){p->running=0;p->next_ready=0;return SS_BAD;}
-    return SS_OK;
+    p->prepared=0;
+    if(rc){p->next_ready=0;return SS_BAD;}
+    p->running=1;return SS_OK;
+}
+static int gs_start(gs_player *p,ss_store *store,const gb_song *song,const gt_route routes[4],
+                    unsigned drum_mask,unsigned sample_rate,gp_pattern *scratch,uint8_t *wire,size_t cap,
+                    gt_sink sink,void *ctx){
+    int rc=gs_prepare(p,store,song,routes,drum_mask,scratch,wire,cap);
+    return rc?rc:gs_begin(p,sample_rate,sink,ctx);
 }
 /* Consumer only. No store or row payload reads beyond immutable RAM rows.
  * Carry fractional phase across equal-tempo boundaries. At a tempo change,
@@ -122,7 +135,7 @@ static int gs_advance(gs_player *p,unsigned frames,gt_sink sink,void *ctx){
                 }
                 p->slot^=1u;p->next_ready=0;p->row=(uint16_t)next;
                 uint32_t old=c->rate,new_rate=(uint32_t)p->image[p->slot].bpm*GG_PPQN;
-                if(old!=new_rate)c->phase=(uint32_t)(((uint64_t)c->phase*new_rate)/old);
+                if(old!=new_rate)c->phase=(uint32_t)((c->phase*(new_rate/GG_PPQN))/(old/GG_PPQN));
                 c->rate=new_rate;c->image=&p->image[p->slot];
             }
         }

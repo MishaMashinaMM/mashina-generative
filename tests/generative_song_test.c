@@ -26,7 +26,10 @@ int main(void){
     gb_song song={.name="Song",.bpm=120,.passes=2,.count=2,.rows=rows};
     gt_route routes[4]={{1,0,0},{2,0,0},{3,1,0},{10,0,0}};
     player.image[0]=(gt_image){events[0],2048,0,0,0};player.image[1]=(gt_image){events[1],2048,0,0,0};
-    assert(!gs_start(&player,&store,&song,routes,8,48000,&scratch,wire,sizeof wire,sink,0));
+    assert(!gs_prepare(&player,&store,&song,routes,8,&scratch,wire,sizeof wire));
+    assert(player.prepared&&!player.running&&!notes_on);
+    unsigned before_start=reads;
+    assert(!gs_begin(&player,48000,sink,0)&&reads==before_start);
     unsigned frames=0;
     while(player.running){
         assert(!gs_prefetch(&player,&scratch,wire,sizeof wire));

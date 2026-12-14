@@ -187,6 +187,11 @@ static int grdb_status;
 static void grdb_probe(void);
 static void grdb_move(int direction);
 static void grdb_load_selected(void);
+#if GR_NATIVE_SONG
+static uint8_t grdb_type;
+static void grdb_service(void);
+static void grdb_switch_type(void);
+#endif
 #endif
 #include "ui_draw.c"
 #include "ui_menu.c"

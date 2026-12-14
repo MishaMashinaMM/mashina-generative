@@ -8,12 +8,12 @@
 #include "runtime.h"
 /* Stable numeric ID navigation, wraps at ends. Zero means no patterns.
  * Scan packed extents, not imaginary empty slots. */
-static int gbr_browse(ss_store *s,uint16_t current,int direction,uint16_t *out){
+static int gbr_browse_type(ss_store *s,uint8_t type,uint16_t current,int direction,uint16_t *out){
     uint32_t off=0;uint16_t first=0,last=0,next=0;so_rec r;int rc;
-    if(!gb_ready(s)||!out||!direction)return SS_BAD;
+    if(!gb_ready(s)||!out||!direction||!type||type>SO_TYPE_MAX)return SS_BAD;
     while(off<SS_BYTES){
         if((rc=so_next(s,off,&r)))return rc;
-        if(r.type==GB_PATTERN){
+        if(r.type==type){
             if(!first||r.id<first)first=r.id;
             if(r.id>last)last=r.id;
             if(direction>0&&r.id>current&&(!next||r.id<next))next=r.id;
@@ -22,6 +22,9 @@ static int gbr_browse(ss_store *s,uint16_t current,int direction,uint16_t *out){
         off+=r.span;
     }
     *out=next?next:direction>0?first:last;return SS_OK;
+}
+static int gbr_browse(ss_store *s,uint16_t current,int direction,uint16_t *out){
+    return gbr_browse_type(s,GB_PATTERN,current,direction,out);
 }
 /* Use the existing inactive note bank, so loading costs no third note bank.
  * Prepare validates the entire event image before writing it. Failed loads

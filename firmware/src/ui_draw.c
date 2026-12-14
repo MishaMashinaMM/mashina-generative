@@ -2607,6 +2607,9 @@ static void ui_draw(void)
 #if FELUCCA_FLASH
     s^=((uint32_t)grdb_selected<<9)^((uint32_t)grdb_loaded<<2)^((uint32_t)grdb_status*2957u);
 #endif
+#if GR_NATIVE_SONG
+    s^=((uint32_t)gr_song_mode<<26)^((uint32_t)grdb_type<<29);
+#endif
     if(s!=sig){
         char b[24];sig=s;
         draw_text_line(0,55,240,&AF_M,gr_running?"PLAYING":gr_error?"GENERATION FAILED":"STOPPED",T_THEME,T_BG,1);
@@ -2616,7 +2619,11 @@ static void ui_draw(void)
         if(grdb_status==0){
             fmt_int(b,grdb_selected);draw_text_line(0,145,240,&AF_M,b,T_THEME,T_BG,1);
         }else draw_text_line(0,145,240,&AF_M,"HOME: SCAN DB",T_THEME,T_BG,1);
+#if GR_NATIVE_SONG
+        draw_text_line(0,185,240,&AF_M,gr_song_mode==1u?"SONG READY":gr_song_mode==2u?"SONG PLAYING":grdb_type==2u?"SONGS / SAVE: LOAD":"PATTERNS / SAVE: LOAD",T_THEME,T_BG,1);
+#else
         draw_text_line(0,185,240,&AF_M,grdb_loaded?"STORED PATTERN":"SAVE: LOAD ONLY",T_THEME,T_BG,1);
+#endif
 #endif
         draw_text_line(0,160,240,&AF_M,"REC: GEN / PLAY: LOOP",T_THEME,T_BG,1);
     }

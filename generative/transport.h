@@ -6,7 +6,16 @@
 #ifndef GENERATIVE_TRANSPORT_H
 #define GENERATIVE_TRANSPORT_H
 #include "pattern.h"
-typedef struct { uint16_t tick; uint8_t track,pitch,vel; } gt_event;
+/* 16 tick bits + 2 track + 7 pitch + 7 velocity bits. Explicit packing,
+ * independent of compiler bitfield layout; no loss of musical precision. */
+typedef struct { uint16_t tick,payload; } gt_event;
+_Static_assert(sizeof(gt_event)==4,"compact transport event");
+static inline gt_event gt_pack(unsigned tick,unsigned track,unsigned pitch,unsigned vel){
+    return (gt_event){(uint16_t)tick,(uint16_t)((track<<14)|(pitch<<7)|vel)};
+}
+static inline unsigned gt_track(gt_event e){return e.payload>>14;}
+static inline unsigned gt_pitch(gt_event e){return (e.payload>>7)&127u;}
+static inline unsigned gt_vel(gt_event e){return e.payload&127u;}
 typedef struct { uint8_t channel,mute; int8_t transpose; } gt_route;
 typedef struct { gt_event *events; size_t capacity,count; uint16_t length,bpm; } gt_image;
 typedef void (*gt_sink)(void *,unsigned,unsigned,unsigned);
@@ -19,9 +28,8 @@ typedef struct {
 } gt_clock;
 static int gt_less(gt_event a,gt_event b){
     if(a.tick!=b.tick)return a.tick<b.tick;
-    if(!!a.vel!=!!b.vel)return !a.vel;
-    if(a.track!=b.track)return a.track<b.track;
-    return a.pitch<b.pitch;
+    if(!!gt_vel(a)!=!!gt_vel(b))return !gt_vel(a);
+    return (a.payload>>7)<(b.payload>>7);
 }
 static void gt_sift(gt_event *a,size_t n,size_t root){
     while(root<n/2u){
@@ -62,8 +70,8 @@ static int gt_prepare(gt_image *dst,const gp_pattern *p,const gt_route route[GG_
         for(i=0;i<b->count;i++){
             gg_note n=b->notes[i];int pitch=(int)n.pitch+route[t].transpose;
             if(pitch<0||pitch>127)continue;
-            dst->events[need++]=(gt_event){n.start,(uint8_t)t,(uint8_t)pitch,n.vel};
-            dst->events[need++]=(gt_event){(uint16_t)(n.start+n.dur),(uint8_t)t,(uint8_t)pitch,0};
+            dst->events[need++]=gt_pack(n.start,t,(unsigned)pitch,n.vel);
+            dst->events[need++]=gt_pack(n.start+n.dur,t,(unsigned)pitch,0);
         }
     }
     gt_sort(dst->events,need);dst->count=need;
@@ -73,9 +81,10 @@ static int gt_prepare(gt_image *dst,const gp_pattern *p,const gt_route route[GG_
 static void gt_emit(gt_clock *c,unsigned tick,gt_sink sink,void *ctx){
     while(c->pos<c->image->count&&c->image->events[c->pos].tick<=tick){
         gt_event e=c->image->events[c->pos++];
-        uint8_t *a=&c->active[e.track][e.pitch>>3],mask=(uint8_t)(1u<<(e.pitch&7u));
-        if(e.vel)*a|=mask;else *a&=(uint8_t)~mask;
-        sink(ctx,e.track,e.pitch,e.vel);
+        unsigned t=gt_track(e),p=gt_pitch(e),v=gt_vel(e);
+        uint8_t *a=&c->active[t][p>>3],mask=(uint8_t)(1u<<(p&7u));
+        if(v)*a|=mask;else *a&=(uint8_t)~mask;
+        sink(ctx,t,p,v);
     }
 }
 static void gt_stop(gt_clock *c,gt_sink sink,void *ctx){

@@ -11,6 +11,18 @@ static gf_profile gr_edit;
 static volatile uint8_t gr_request,gr_running;
 static uint8_t gr_initialized;
 static int gr_error;
+#if defined(MASHINA_GENERATIVE_TARGET) && MASHINA_GENERATIVE_TARGET && defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && FELUCCA_FLASH
+#define GR_NATIVE_SONG 1
+#else
+#define GR_NATIVE_SONG 0
+#endif
+#if GR_NATIVE_SONG
+/* 0=pattern, 1=song prepared, 2=song playing, 3=restore pattern image. */
+static volatile uint8_t gr_song_mode;
+static int gr_song_begin(void);
+static int gr_song_advance(unsigned n);
+static void gr_song_end(void);
+#endif
 static void gr_sink(void *unused,unsigned t,unsigned pitch,unsigned velocity){
     (void)unused;
     if(velocity)trk_note_on_raw(&trk[t],pitch,velocity);
@@ -28,6 +40,13 @@ static void gr_silence(void){
     gr_discard_input();
 }
 static void gr_abort(void){
+#if GR_NATIVE_SONG
+    if(gr_song_mode==1u||gr_song_mode==2u){
+        gr_song_end();
+        gr_song_mode=3u;
+        if(gr_running)gr_silence();
+    }else
+#endif
     if(gr_running){gt_stop(&gr_work.clock,gr_sink,0);gr_silence();}
     gr_request=0;RING_PUBLISH();gr_running=0;
 }
@@ -36,6 +55,21 @@ static int gr_audio_block(unsigned n,int abort){
     if(gr_request==2u){
         gr_abort();return 1;
     }
+#if GR_NATIVE_SONG
+    if(gr_request==3u){
+        gr_request=0;
+        if(gr_song_mode!=1u||gr_running)return 0;
+        gr_silence();
+        if(gr_song_begin()==0){gr_song_mode=2u;gr_running=1;}
+        else gr_song_mode=3u;
+        return 1;
+    }
+    if(gr_song_mode==2u&&gr_running){
+        gr_discard_input();
+        if(gr_song_advance(n))gr_abort();
+        return 1;
+    }
+#endif
     if(gr_request==1u){
         gr_request=0;
         if(!gr_work.valid||gr_running)return 0;
@@ -52,6 +86,9 @@ static int gr_audio_block(unsigned n,int abort){
  * published after gr_generate returns. The audit UI is the sole producer. */
 static int gr_edit_generate(void){
     if(gr_running||gr_request)return GG_INVALID;
+#if GR_NATIVE_SONG
+    if(gr_song_mode)return GG_INVALID;
+#endif
     gr_error=gr_generate(&gr_work,&gr_edit,15u);
     return gr_error;
 }
@@ -61,5 +98,8 @@ static void gr_init_edit(void){
 static void gr_toggle(void){
     if(gr_request)return;
     RING_PUBLISH();
+    #if GR_NATIVE_SONG
+    if(gr_song_mode){gr_request=gr_running?2u:gr_song_mode==1u?3u:0u;return;}
+    #endif
     gr_request=gr_running?2u:gr_work.valid?1u:0u;
 }

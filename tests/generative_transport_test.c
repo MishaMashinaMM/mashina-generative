@@ -10,14 +10,18 @@ static void receive(void *ctx,unsigned t,unsigned p,unsigned v){
     else {assert(c->active[t][p]);c->active[t][p]=0;c->off++;}
 }
 int main(void){
+    assert(sizeof(gt_event)==4);
+    for(unsigned t=0;t<4;t++)for(unsigned p=0;p<128;p++)for(unsigned v=0;v<128;v++){
+        gt_event e=gt_pack(65535,t,p,v);assert(e.tick==65535&&gt_track(e)==t&&gt_pitch(e)==p&&gt_vel(e)==v);
+    }
     gg_note a[]={{0,120,60,100},{120,120,60,90},{360,120,67,80}},b[]={{0,480,48,110}};
     gp_pattern p={.name="Clock",.bpm=120,.bars=1,.beats=1,.unit=4,
         .tracks={{a,3,3},{b,1,1},{0,0,0},{0,0,0}}};
     gt_route route[4]={{1,0,0},{2,0,12},{3,0,0},{10,0,0}};
     gt_image im={events,64,0,0,0};gt_clock c={0};counter count={0};
     assert(!gt_prepare(&im,&p,route)&&im.count==8&&im.length==480);
-    assert(events[0].tick==0&&events[0].track==0&&events[1].pitch==60);
-    assert(events[2].tick==120&&!events[2].vel&&events[3].vel);
+    assert(events[0].tick==0&&gt_track(events[0])==0&&gt_pitch(events[1])==60);
+    assert(events[2].tick==120&&!gt_vel(events[2])&&gt_vel(events[3]));
     assert(!gt_start(&c,&im,48000,3,receive,&count)&&count.on==2);
     for(unsigned i=0;i<3*24000u/100u;i++)assert(!gt_advance(&c,100,receive,&count));
     assert(!c.running&&count.on==12&&count.off==12&&count.by_track[1]==3);
