@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {encodeRecord,decodeRecord} from "../web/presets-library-codec.mjs";
+const read=p=>JSON.parse(readFileSync(p));
+const archive=read("factory/final-performance.json").libraryPresets;
+const master=read("web/factory-presets-from-code.json").presets;
+const records=read("web/factory-synth-library.json").records;
+assert.equal(records.length,96);
+assert.deepEqual(records.slice(0,85),archive.slice(0,85));
+const decoded=records.map(decodeRecord),key=p=>p.engine+":"+p.name;
+assert.equal(new Set(decoded.map(key)).size,96);
+assert.ok(decoded.every(p=>![10,15,19,20].includes(p.engine)));
+for(const p of master.filter(p=>!p.engineName.startsWith("DRUM")))assert.ok(decoded.some(q=>key(p)===key(q)),p.name);
+for(const [i,[name,engine]] of [["BONAVENTURE",5],["APOLLONIUS",12],["MIRANDOLA",7],["NEWTON",16]].entries())assert.deepEqual(records[85+i],Array.from(encodeRecord(master.find(p=>p.name===name&&p.engine===engine))),name);
+assert.deepEqual(decoded.slice(89).map(p=>[p.name,p.engine]),[["HEGEL",5],["NIETZSCHE",11],["SCHOPENHAUER",11],["KIERKEGAARD",17],["HUSSERL",18],["HEIDEGGER",18],["ADORNO",18]]);
+for(const p of decoded.slice(89))assert.ok(!decoded.slice(0,89).some(q=>q.engine===p.engine&&JSON.stringify(q.params)===JSON.stringify(p.params)),p.name+" is not a renamed duplicate");
+console.log("PASS: 85 exact originals, 4 restored full records, 7 new melodic designs, no drums");

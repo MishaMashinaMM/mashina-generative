@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MASHINA — one-device clean-install trial (UNRELEASED)</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,Arial,sans-serif;background:#101010;color:#eee}
+body{max-width:880px;margin:0 auto;padding:28px 18px;line-height:1.5}
+h1{font-size:2.1rem;line-height:1.12;margin-bottom:8px}h1 span{color:#ff9900}
+h2{font-size:1.16rem;margin-top:0}
+.panel{background:#1b1b1b;border:1px solid #414141;border-radius:7px;padding:20px;margin:18px 0}
+.warning{border-left:4px solid #ff9900;padding:9px 14px;background:#292011}
+label{display:block;margin:12px 0}
+button,input[type=text],input[type=file]{font:inherit}
+button{padding:9px 14px;background:#ff9900;color:#161616;border:0;border-radius:5px;font-weight:700;margin:8px 8px 8px 0}
+button:disabled{background:#555;color:#aaa;cursor:not-allowed}
+input[type=text]{padding:9px;background:#101010;color:#fff;border:1px solid #777;max-width:100%;width:330px}
+small,.subtle{color:#bbb}
+#status{white-space:pre-wrap;word-break:break-word;border:1px solid #666;background:#080808;padding:16px;min-height:64px}
+strong{color:#ffb03a}
+</style></head><body>
+<h1>MASHINA<br><span>FM1 PERFORMANCE FW</span></h1>
+<p>One-device 32+32 first-install trial — <strong>UNRELEASED / ENGINEERING ONLY</strong></p>
+<p class="warning"><strong>Destructive operation.</strong> The final action erases the device's old USER presets, project sections and settings. It is not a sound-library upload or firmware updater. Use only ONE FM1. This is a deliberate clean start: existing USER sounds, projects and settings will be erased and will NOT be migrated. Keep a recovery method available; a saved archive is OPTIONAL if you do not wish to retain any existing data. No public flashable clean-install firmware is available.</p>
+<section class="panel"><h2>1. Optional original-sound archive (not required for a clean install)</h2>
+<p>Skip this entirely if you want 32 empty USER slots. Import a full original <code>felucca-backup</code> JSON ONLY if you later want to restore its USER sounds. A clean installation has no backup-file requirement.</p>
+<label>Original device backup <input id="archive" type="file" accept=".json,application/json"></label>
+<div id="archive-state" class="subtle">No verified archive selected.</div>
+</section>
+<section class="panel"><h2>2. Connect exactly one experimental FM1</h2>
+<p>Only firmware that advertises write-enabled LIB32 and MPR1 support, AND recognizes the separately compile-gated reset command, can proceed. The ordinary released firmware cannot perform this reset.</p>
+<button id="connect" type="button">Connect FM1</button><button id="disconnect" type="button" disabled>Disconnect</button>
+<div id="device-state" class="subtle">Not connected.</div>
+</section>
+<section class="panel"><h2>3. Deliberate physical reset</h2>
+<label><input type="checkbox" id="one-unit"> I am using one FM1 only, and the other FM1 remains unchanged.</label>
+<label><input type="checkbox" id="rollback"> I understand that all existing presets, projects and settings on this ONE FM1 will be erased, and I can reinstall known-working firmware if needed.</label>
+<label>Type <strong>ERASE THIS FM1</strong> to enable the read-only preflight.<br>
+<input id="phrase" type="text" autocomplete="off" spellcheck="false" placeholder="ERASE THIS FM1"></label>
+<button id="preflight" type="button" disabled>Prepare: inspect all 53 sectors (no writes)</button>
+<button id="commit" type="button" disabled>Destructive first install — erase one FM1</button>
+<p class="subtle">PREPARE issues WebMIDI command 101, a read-only scan. It returns a short-lived one-time nonce only if all expected sectors are valid. COMMIT issues command 102 only after a second explicit confirmation, using the nonce within 15 seconds. The firmware repeats its entire sector preflight before writing. An interrupted erase or marker commit must be handled as a recovery case — NEVER automatically retry it.</p>
+</section>
+<section class="panel"><h2>4. Optional: restore original USER presets after reboot (skip for fresh start)</h2>
+<p><strong>Only after the fresh FM1 has been power-cycled.</strong> The original 43-object backup can restore its USER 001–032 banks and FM6/drum sidecars without importing old FUN projects or old settings. All target USER slots must be empty; the browser verifies every complete sound after writing. This is a separate, explicit physical write and is not atomic across three banks.</p>
+<label><input id="fresh-boot" type="checkbox"> The newly formatted FM1 was power-cycled, and I verified all 32 USER slots are empty.</label>
+<label>Type <strong>RESTORE USER ONLY</strong> to enable a separate preset-only restore.<br>
+<input id="restore-phrase" type="text" autocomplete="off" spellcheck="false" placeholder="RESTORE USER ONLY"></label>
+<button id="restore-users" type="button" disabled>Restore original USER presets only (6/7/9)</button>
+<p class="subtle">A restore failure must be investigated before any retry. Do not load old project/settings data into MPR1.</p>
+<h2>5. Verify persisted sounds after a SECOND power cycle (read-only)</h2>
+<p>The initial USER restore readback may come from the device's RAM. After successful restoration, power-cycle the FM1 again, reconnect, and verify all 304 bytes of each original sound directly from the newly booted device. This stage sends NO writes.</p>
+<label><input type="checkbox" id="post-restore-reboot"> I powered the FM1 off and back on AFTER the USER restoration, then reconnected it.</label>
+<button id="verify-reboot" type="button" disabled>Verify original USER sounds after reboot (read-only)</button>
+</section>
+<h2>Transfer status</h2><div role="status" aria-live="polite" id="status">No writes have been requested.</div>
+<p class="subtle">Experimental one-FM1 formatter, not the public installer. Flash the separately authorized clean-trial firmware before using this page. Do not use on a second FM1 or on public/stable MASHINA builds.</p>
+<script type="module">
+import {connectLibraryMidi} from "./presets-library-midi.mjs";
+import {readBackup} from "./fm1backup.js";
+import {restoreOriginalUserBanks,verifyOriginalUserBanksAfterReboot} from "./legacy-user-bank-restore.mjs";
+const $=id=>document.getElementById(id);
+let midi=null, validArchive=false, verifiedOriginal=null, authorizedFirmware=false, restoreCapable=false,nonce=null,preparedAt=0,busy=false,resetDone=false,restoreDone=false,verifiedAfterReboot=false;
+const status=s=>{$("status").textContent=s;};
+function invalidate(){nonce=null;preparedAt=0;$("commit").disabled=true;}
+function canPrepare(){return !busy&&!resetDone&&authorizedFirmware&&$("one-unit").checked&&
+  $("rollback").checked&&$("phrase").value==="ERASE THIS FM1";}
+function refresh(){
+ $("connect").disabled=busy;
+ $("disconnect").disabled=busy||!midi;
+ $("preflight").disabled=!canPrepare();
+ $("restore-users").disabled=busy||restoreDone||!validArchive||!restoreCapable||!midi||!$("fresh-boot").checked||
+   !$("one-unit").checked||!$("rollback").checked||$("restore-phrase").value!=="RESTORE USER ONLY";
+ $("verify-reboot").disabled=busy||!validArchive||!restoreCapable||!midi||!$("post-restore-reboot").checked||verifiedAfterReboot;
+ if(!canPrepare())invalidate();
+}
+async function request(cmd,args){
+ if(!midi)throw Error("FM1 is not connected");
+ return Uint8Array.from(await midi.request(cmd,args,{timeout:cmd===102?120000:60000,retries:0}));
+}
+$("archive").addEventListener("change",async e=>{
+ validArchive=false;verifiedOriginal=null;verifiedAfterReboot=false;invalidate();
+ const file=e.target.files?.[0];
+ try{
+  if(!file)throw Error("Select your original legacy JSON");
+  const data=JSON.parse(await file.text());
+  const backup=readBackup(data);
+  if(backup.objects.length!==43)throw Error("Expected exactly 43 legacy objects");
+  validArchive=true;verifiedOriginal=data;
+  $("archive-state").textContent="Verified 43 legacy objects and individual CRC32 checksums: "+file.name;
+  status("Optional original backup verified locally. It is NOT required for clean installation.");
+ }catch(error){$("archive-state").textContent="Backup refused: "+error.message;status("No write authorized.");}
+ refresh();
+});
+$("connect").addEventListener("click",async()=>{
+ if(busy)return;busy=true;refresh();
+ try{
+  midi?.close();midi=null;authorizedFirmware=false;restoreCapable=false;invalidate();
+  const candidate=await connectLibraryMidi();
+  midi=candidate;
+  const lib=await request(89,[]);
+  const project=await request(95,[]);
+  restoreCapable=lib.length===3&&lib[0]===1&&lib[1]===32&&lib[2]===1&&
+    (project.length===3||project.length===4)&&project[0]===1&&project[1]===32&&project[2]===1;
+  authorizedFirmware=restoreCapable&&project.length===4&&project[3]===1;
+  $("device-state").textContent="Connected: "+candidate.name+"; "+(authorizedFirmware?
+    "experimental write-enabled capabilities detected (a further read-only format preflight is required)":
+    "no authorized formatter capability — reset disabled");
+  status("Connected without writing. No erase requested.");
+ }catch(err){midi?.close();midi=null;authorizedFirmware=false;status("Connect refused: "+err.message);}
+ finally{busy=false;refresh();}
+});
+$("disconnect").addEventListener("click",()=>{
+ midi?.close();midi=null;authorizedFirmware=false;invalidate();
+ $("device-state").textContent="Disconnected.";status("Disconnected. No further writes possible.");refresh();
+});
+for(const id of ["one-unit","rollback","phrase"])$(id).addEventListener("input",()=>{invalidate();refresh();});
+for(const id of ["fresh-boot","restore-phrase","post-restore-reboot"])$(id).addEventListener("input",refresh);
+$("preflight").addEventListener("click",async()=>{
+ if(!canPrepare())return;
+ busy=true;invalidate();refresh();
+ try{
+  const response=await request(101,[]);
+  if(response.length!==2 || response[0]!==0 || response[1]>127)
+   throw Error("Firmware refused complete 53-sector preflight (code "+Array.from(response).join(",")+")");
+  nonce=response[1];preparedAt=Date.now();
+  status("Read-only 53-sector preflight ACCEPTED. No flash erase has occurred. To proceed, use the destructive confirmation within 15 seconds.");
+  $("commit").disabled=false;
+ }catch(error){status("Preflight BLOCKED: "+error.message+". Do not attempt COMMIT.");}
+ finally{busy=false;refresh();if(nonce!==null&&canPrepare())$("commit").disabled=false;}
+});
+$("restore-users").addEventListener("click",async()=>{
+ if(busy||!midi||!restoreCapable||!validArchive||!verifiedOriginal||
+    !$("fresh-boot").checked||!$("one-unit").checked||!$("rollback").checked||
+    $("restore-phrase").value!=="RESTORE USER ONLY")return;
+ if(!confirm("RESTORE ORIGINAL USER SOUNDS ONLY\\n\\nThis writes USER banks 6/7 plus FM6/drum companions 9. It does not restore old project sections or device settings. Continue on the freshly formatted FM1?"))return;
+ busy=true;refresh();
+ try{
+  const result=await restoreOriginalUserBanks((cmd,args,options)=>midi.request(cmd,args,options),
+    verifiedOriginal,{authorized:true,progress:(i,n)=>status("USER-only restore: committed bank "+i+"/"+n+"; readback still required.")});
+  restoreDone=true;
+  $("post-restore-reboot").checked=false;
+  status("INITIAL RESTORE READBACK PASSED for "+result.verifiedSounds+" USER sounds. Now POWER CYCLE and RECONNECT this FM1, check the post-restore reboot box, then run the separate READ-ONLY persistence verification. This is not yet a validated persistent restore.");
+ }catch(error){status("STOP USER RESTORE: "+error.message+" The target might be partially restored. Do not retry automatically or restore old projects/settings.");}
+ finally{busy=false;refresh();}
+});
+$("verify-reboot").addEventListener("click",async()=>{
+ if(busy||!midi||!validArchive||!verifiedOriginal||!restoreCapable||
+    !$("post-restore-reboot").checked||verifiedAfterReboot)return;
+ busy=true;refresh();
+ try{
+  const result=await verifyOriginalUserBanksAfterReboot(
+    (cmd,args,options)=>midi.request(cmd,args,options),verifiedOriginal);
+  verifiedAfterReboot=true;
+  status("POST-REBOOT READ-ONLY VERIFICATION PASSED: "+result.verifiedSounds+
+    " original USER sounds with all 304 bytes including FM6/drum companions match the untouched archive. No device writes were performed. Independently audition the sounds before considering the trial complete.");
+ }catch(error){
+  status("POST-REBOOT VERIFICATION FAILED: "+error.message+
+    ". No writes were sent by this verification. Preserve the archive and investigate; do NOT automatically retry restoration.");
+ }finally{busy=false;refresh();}
+});
+$("commit").addEventListener("click",async()=>{
+ if(!canPrepare()||nonce===null||Date.now()-preparedAt>12000){invalidate();status("Authorization expired. Repeat read-only preflight.");return;}
+ const accepted=confirm("DESTRUCTIVE FIRST INSTALL\n\nThis will ERASE ALL old USER presets, projects and settings on ONE connected FM1 and start with 32 empty USER slots, 32 factory LIBRARY fallbacks, and eight empty projects. This is the fresh start you selected. Continue?");
+ if(!accepted){invalidate();status("Cancelled; no destructive command sent.");return;}
+ const ticket=nonce;invalidate();busy=true;refresh();
+ try{
+  const phrase=Array.from("MASHINA32",c=>c.charCodeAt(0));
+  const response=await request(102,[...phrase,ticket]);
+  if(response.length!==1 || response[0]!==0)throw Error("Firmware rejected/failed reset (response "+Array.from(response).join(",")+"). Do not retry before inspecting recovery state.");
+  resetDone=true;
+  status("Firmware reported completed one-device clean initialization. POWER CYCLE THIS FM1 before any edits/saves. Verify 32 empty USER slots, 32 compiled LIBRARY fallbacks and eight empty projects A–D. Do not re-run initialization.");
+ }catch(error){status("STOP: "+error.message+" The formatter may have partially erased flash. Do not resend COMMIT or restart formatting automatically.");}
+ finally{busy=false;refresh();}
+});
+refresh();
+</script>
+</body></html>

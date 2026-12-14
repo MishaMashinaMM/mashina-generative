@@ -1,0 +1,1100 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+     Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MASHINA — Installer</title>
+<style>
+  :root { --bg: #000; --fg: #fff; --dim: #b8b8b8; --orange:#ff9900; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #000; --fg: #fff; --dim: #888; }
+  }
+  :root[data-theme="dark"] { --bg: #000; --fg: #fff; --dim: #b8b8b8; }
+  :root[data-theme="light"] { --bg: #fff; --fg: #000; --dim: #666; --orange:#a86100; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 48px 16px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 24px; color:var(--orange); }
+  .lang { float: right; font-size: 13px; }
+  .lang button { font-size: 13px; background: none; color: var(--dim); padding: 0 0 0 8px; text-decoration: underline; }
+  .lang button[aria-pressed="true"] { color: var(--fg); text-decoration: none; font-weight: 600; }
+  p { margin: 0 0 16px; }
+  button { font: inherit; background: var(--fg); color: var(--bg); border: 0; padding: 8px 20px; cursor: pointer; }
+  #go { background:var(--orange); color:#000; }
+  a:focus-visible,button:focus-visible {outline:2px solid var(--orange);outline-offset:2px}
+  button:disabled { opacity: .3; cursor: default; }
+  #status { margin-top: 16px; min-height: 1.6em; }
+  .small { color: var(--dim); font-size: 13px; }
+  progress { width: 100%; height: 4px; margin-top: 16px; }
+  pre { color: var(--dim); font-size: 12px; white-space: pre-wrap; margin-top: 16px; overflow-wrap: anywhere; }
+  .tip { border: 2px solid #ff9900; padding: 10px 14px; margin: 12px 0 16px; }
+  .tip p { margin: 0 0 6px; }
+  .tip ol { margin: 0; padding-left: 20px; font-size: 14px; }
+  .diag { border: 1px solid var(--dim); padding: 8px 12px; margin: 16px 0; }
+  .diag pre { max-height: 220px; overflow: auto; margin: 8px 0; }
+  .diag button { font-size: 13px; padding: 4px 12px; margin: 0 6px 6px 0; }
+  a { color: inherit; }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500&amp;display=swap">
+<style id="jiant-brand">/*JIANT_UI*/</style>
+<link rel="stylesheet" href="../../mashina-nav.css">
+<script defer src="../../mashina-nav.js"></script>
+</head>
+<body class="jiant-installer">
+<main>
+  <nav class="lang" id="lang" aria-label="Language"><button data-lang="en" lang="en">English</button><button data-lang="es" lang="es">Español</button><button data-lang="ja" lang="ja">日本語</button><button data-lang="ru" lang="ru">Русский</button><button data-lang="sr" lang="sr-Cyrl">Српски</button><button data-lang="hi" lang="hi">हिन्दी</button></nav>
+  <h1 class="jiant-wordmark"><a href="https://github.com/MishaMashinaMM/mashina-fm1-fw" aria-label="MASHINA home" style="display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.25"><span style="display:block">MASHINA</span><span class="fm" style="display:block;margin:0">FM1 PERFORMANCE FW</span></a><span class="jiant-tool" data-nav-label="installer">INSTALLER</span></h1>
+  <p id="release-stamp" style="color:#ff9900;font:600 12px/1.5 monospace;letter-spacing:.04em">v1.0 · MASHINA · BUILD /*BUILD_TAG*/</p>
+  <p data-t="intro"></p>
+  <p data-t="warn"></p>
+  <p data-t="samples" style="color:var(--orange)"></p>
+  <p data-t="dual" style="border-left:3px solid var(--orange);padding:4px 0 4px 12px"></p>
+  <p class="small" data-t="direct"></p>
+  <p class="small" data-t="beta"></p>
+  <p class="small"><span data-t="brick"></span>
+    <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener" style="color:inherit">FM-1-transporter</a></p>
+  <div class="jiant-notice">
+    <p style="margin:0 0 8px;font-weight:600" data-t="firstTitle"></p>
+    <p class="small" style="margin:0 0 10px" data-t="firstText"></p>
+    <p style="margin:0 0 10px"><button id="first-stock" data-t="firstStock"></button></p>
+    <p class="small" style="margin:0" data-t="firstOk"></p>
+    <p class="small"><a href="../../web-library/" data-t="webLibrary">Web Library</a></p>
+  </div>
+  <p class="small"><label><span data-t="verLabel"></span> <select id="ver" style="font:inherit"></select></label></p>
+  <p id="edition-info" class="small" hidden></p>
+  <!-- (0.8.5) the release's notice, before 0.8.5 is written (releaseNotice) -->
+  <div id="notice" class="jiant-notice" hidden>
+    <p style="margin:0 0 8px;font-weight:600" data-t="n085Title"></p>
+    <p class="small" style="margin:0 0 8px" data-t="n085What"></p>
+    <p class="small" style="margin:0 0 8px" data-t="n085Risk"></p>
+    <p class="small" style="margin:0 0 8px" data-t="n085Keep"></p>
+  </div>
+  <p><button id="go" disabled data-t="install"></button></p>
+  <details id="stock" style="margin-top:24px">
+    <summary data-t="stockTitle"></summary>
+    <p class="small" data-t="back"></p>
+    <p class="small"><a href="https://www.m-vave.com/download" target="_blank" rel="noopener" style="color:inherit">M-VAVE Downloads</a> · <span data-t="stockWhere"></span></p>
+    <p><label><span data-t="stockFile"></span><br><input id="stock-file" type="file" accept=".fwsc"></label></p>
+    <p><button id="stock-go" disabled data-t="stockGo"></button></p>
+    <p class="small" data-t="stockBackup"></p>
+    <p class="small"><label><input id="stock-recovery" type="checkbox"> <span data-t="stockRecovery"></span></label></p>
+  </details>
+  <progress id="bar" max="100" value="0"></progress>
+  <p id="status" role="status" aria-live="polite"></p>
+  <div id="tip" class="tip" hidden><p style="font-weight:600" data-t="tipTitle"></p><ol id="tiptext"></ol></div>
+  <!-- (0.9.11) what the installer saw and did: the report people paste when they ask for help -->
+  <div class="diag">
+    <p class="small" style="margin:0 0 6px"><b data-t="reportTitle"></b> <span data-t="reportWhy"></span></p>
+    <button id="copy-report" data-t="copyReport"></button><button id="boot-check" data-t="bootCheck" hidden></button>
+    <span class="small" id="copy-state"></span>
+    <textarea id="report-box" readonly hidden style="width:100%;height:160px;font:12px monospace"></textarea>
+    <pre id="log"></pre>
+  </div>
+  <p class="small" id="channel" hidden></p>
+  <p><a href="../editor/" style="color:inherit" data-t="editor"></a></p>
+  <p><span data-t="manual"></span>
+    <a href="https://mishamashinamm.github.io/mashina-fm1-fw/manual/" style="color:inherit">MASHINA user manual</a></p>
+  
+  <p class="small">MASHINA v1.0 modification: Misha Mashina. Original JIANT firmware: Juan Ignacio Antonucci (Juan Jiant).<br>
+    Credits: Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener" style="color:inherit">Hügelton Instruments</a>, with its CrispyZebra waveforms and Fukiai icons (MIT); the song system after SLOOP by isod89.<br>
+    Font: Inter Tight (The Inter Project Authors, SIL OFL 1.1).<br>
+    FM6 engine: msfa from Dexed (Google Inc., Pascal Gauthier, Apache-2.0). The package also holds three JieLi AC79 SDK files, uboot.boot, cfg_tool.bin and eq_cfg_hw.bin (JieLi Technology, Apache-2.0). <a href="../../firmware/LICENSING.md" style="color:inherit">Licences</a>: <a href="../../firmware/LICENSE" style="color:inherit">GPL-3.0</a>, <a href="../../firmware/LICENSES/Apache-2.0.txt" style="color:inherit">Apache-2.0</a>, <a href="../../firmware/LICENSES/" style="color:inherit">all</a>.<br>
+    M-VAVE and FM-1 are trademarks of their respective owners.<br>
+    <span data-t="license"></span> <a href="https://github.com/MishaMashinaMM/mashina-fm1-fw" target="_blank" rel="noopener" style="color:inherit">MASHINA source</a> · <a href="https://github.com/juanjiant-bit/JIANT" target="_blank" rel="noopener" style="color:inherit">original JIANT</a></p>
+</main>
+<script type="module">
+/*LIB*/
+const $ = (id) => document.getElementById(id);
+const TEXT = {
+  ja: {
+    intro: "FM-1 を USB で接続してください。（Chrome か Edge で使えます）",
+    warn: "書き込み中は USB を抜かないでください。",
+    samples: "互換性の注意: MASHINA v1.0 は Felucca のユーザーサンプル再生に対応していません。ファームウェアを切り替える前に元の WAV と完全バックアップを保存してください。",
+    dual: "MASHINA v1.0: 6トラックのMIDIノート/ベロシティ範囲を設定できるZONES、TRN ±36半音とFINE ±50セントのTUNING、BRASS / INDUSTRIAL、32件のMIDIマクロを搭載。外部MIDIコントローラーを使ったライブ演奏向けのファームウェアです。 対応する Bluetooth MIDI コントローラーを最大2台まで FM1 に直接接続できます。両方の接続先を記憶し、それぞれ自動再接続します。",
+    install: "インストール",
+    firstTitle: "インストール前に",
+    "firstText": "別のファームウェアや互換性のない旧版から v1.0 に切り替えると、音色、プロジェクト、設定は自動的に消去されます。必要なデータは事前に保存してください。互換性のある MASHINA の更新ではデータを保持します。",
+    firstStock: "公式 V15 に戻す",
+    "firstOk": "FM1 が起動するまで電源と USB を接続したままにしてください。追加操作は不要です。",
+    "webLibrary": "ウェブライブラリ",
+    checking: "FM-1 のファームウェアを確認中…",
+    oldstock: "この FM-1 には古い公式ファームウェアが入っています。書き込みませんでした。下のボタンで先に公式V15に更新してから（公式ファームウェアではバックアップは不要です）、もう一度インストールしてください。検出: ",
+    officialConfirm: "この FM-1 は公式ファームウェアです。公式V15に更新します（このページでは公式ファームウェアの曲はバックアップできません）。続けますか？",
+    otherfw: "このFM1は公式V15でも認識可能なJIANTでもありません。書き込みは行われませんでした。MASHINAの前に公式V15へ戻してください。検出: ",
+    editor: "MASHINA ウェブエディター",
+    verLabel: "バージョン:", verOld: "以前のバージョンにも戻せます（最新が一番上）。新しい版で保存したプロジェクトは古い版で正しく開けないことがあります。先にエディタでバックアップしてください。", latest: "最新", manual: "マニュアル:",
+    direct: "USB ケーブルはパソコンに直接つないでください。Probe や Transporter などの機材は不要です。",
+    brick: "万一インストールに失敗して起動しなくなった場合は、復旧に Transporter が必要です:",
+    beta: "インストールやダウングレードの前に、プロジェクト、ユーザープリセット、設定をバックアップしてください。",
+    back: "M-VAVEから公式FM-1 V15を取得し、未変更のFM-1.fwscを選んでください。ファイルはこのブラウザ内で検証し、サーバーへ送りません。",
+    stockTitle: "公式V15に戻す", stockFile: "公式FM-1.fwsc", stockGo: "バックアップして公式V15へ戻す",
+    "stockBackup": "公式 V15 に戻る前に、必要なら Web Library で完全バックアップを保存してください。",
+    stockRecovery: "更新中断の再開：全体バックアップはすでにパソコンへ保存済み",
+    stockValid: "公式V15を確認しました", stockConfirm: "全体バックアップファイルをパソコンに保存できましたか？ 続けると公式V15へ戻します。JIANT の曲は公式V15では開けません。",
+    stockNeedBackup: "書き込みモードからはバックアップできません。保存済みバックアップがある場合だけ、更新中断の再開にチェックしてください。",
+    stockUnsupported: "このファームウェアは全体バックアップに未対応です。先に最新版をインストールしてください。",
+    backup: "全体バックアップ保存中 ", stockError: "公式ファイルを確認できません: ",
+    nomidi: "このブラウザでは使えません。Chrome か Edge で開いてください。", loadfail: "読み込めませんでした: ",
+    start: "開始します", verify: "確認中", loader: "書き込みモードに切り替え中", write: "書き込み中",
+    reboot: "再起動中", done: "完了しました", stopped: "途中で止まりました。USB を挿し直してもう一度押してください。",
+    error: "エラー: ",
+    denied: "MIDI（SysEx）の使用が許可されませんでした。アドレスバーのサイト設定で MIDI を許可して、もう一度押してください。",
+    blocked: "このサイトでは MIDI がブロックされています（以前に許可ダイアログを閉じたか拒否した場合、ブラウザーはもう尋ねません）。アドレスバー左のアイコン → 権限（サイトの設定）→ MIDI デバイスの制御 → 許可。ページを再読み込みして、もう一度インストールを押してください。",
+    notfound: "FM-1 が見つかりません。USB ケーブル（データ通信用か）を確かめ、MIDI を使う他のアプリを閉じてから、もう一度押してください。",
+    model: "接続されている機器は FM-1 ではありません。",
+    lost: "USB の接続が切れました。挿し直してもう一度押してください。",
+    noloader: "書き込みモードの FM-1 が見つかりません。USB を挿し直してもう一度押してください（終わるまで書き込みモードのままです）。",
+    noreturn: "FM-1 が戻ってきません。電源を入れ直してください。",
+    mismatch: "書き込みは終わりましたが、FM-1 が別のバージョンを報告しています: ",
+    badpkg: "インストールするファイルが壊れています。ページを再読み込みしてください。",
+    leave: "書き込み中です。ページを閉じないでください。",
+    license: "GPL-3.0、無保証。ソース:",
+    n085Title: "0.8.5 をインストールする前に",
+    n085What: "0.8.5 の新機能 DRUM-X のオクターブ: 中央のオクターブ (OCT 0) ではキットはこれまでどおり鳴ります。上のオクターブでは同じ音がテンポに合わせたラチェットに（+1 x2、+2 x4、+3 x8）、下では別のタッチに: −1 SHORT（ディケイ半分）、−2 GHOST（短く、弱く、暗く: ゴーストノート）、−3 FLAM（約 20 ms 前に弱い装飾音）。キットの音ごとに別々: ハイハットのラチェットは同じステップのキックを繰り返しません。",
+    n085Risk: "既存の曲の鳴り方が変わることがあります: DRUM トラックに GM マップ (35–81) の外の MIDI ノート（例えば 24 や 84 以上）を送る設定では、これまでそのオクターブとして鳴っていた音が、これらのバリエーションで鳴ります。OCT を動かした鍵盤は音が変わる代わりにラチェット / SHORT / GHOST / FLAM になります。ステップに保存されたノートはこれまでどおり鳴ります。",
+    n085Keep: "以前の音を保つには、それらのノートを DAW やシーケンサーで中央のオクターブ (36–47、または GM マップ 35–81) に移してください。インストールの前に、エディターのバックアップ（または下の「公式 V15 に戻す」）でプロジェクトの完全バックアップを保存してください。",
+    n085Confirm: "0.8.5 では DRUM-X のオクターブが加わり、中央以外のオクターブのドラムノートはラチェット / SHORT / GHOST / FLAM で鳴ります（既存の曲が変わることがあります）。プロジェクトのバックアップは保存しましたか？ OK でインストールします。",
+  },
+  en: {
+    intro: "Connect the FM-1 by USB. (Works in Chrome or Edge.)",
+    warn: "Do not unplug the USB cable while writing.",
+    samples: "Compatibility note: MASHINA v1.0 does not provide Felucca user-sample playback. If changing from Felucca or another firmware, preserve your original WAV files and a complete backup before installation.",
+    dual: "MASHINA v1.0: six-track MIDI routing, note and velocity zones, per-track tuning, ATMOS / BRASS / INDUSTRIAL synthesizers, EQ and 32 MIDI macros. Connect up to two compatible Bluetooth MIDI controllers directly to FM1. Both are remembered and reconnect independently.",
+    install: "Install",
+    firstTitle: "Before installing MASHINA",
+    "firstText": "Installing v1.0 from another firmware or an incompatible older MASHINA version automatically clears presets, projects and settings. Save anything you want to keep first. Compatible MASHINA updates retain data.",
+    firstStock: "Return to official V15",
+    "firstOk": "Keep FM1 powered and connected until it starts. No separate initialization is needed.",
+    "webLibrary": "Web Library",
+    checking: "Checking the FM-1's firmware…",
+    oldstock: "This FM-1 runs an older official firmware: nothing was written. Update it to official V15 first with the button below (no backup is needed from an official firmware), then press Install again. Found: ",
+    officialConfirm: "This FM-1 runs official firmware: it is updated to official V15 (this page cannot back up an official firmware's songs). Continue?",
+    otherfw: "This FM1 is neither official V15 nor recognized JIANT. Nothing was written. Return to official V15 before attempting MASHINA. Found: ",
+    editor: "MASHINA web editor",
+    verLabel: "Version:", verOld: "You can go back to an earlier version too (newest on top). Projects saved by a newer version may not open right in an older one: back them up with the editor first.", latest: "latest", manual: "Manual:",
+    direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
+    brick: "If an install fails and the FM-1 no longer starts, recovering it needs a Transporter:",
+    beta: "Back up your projects, user presets and settings before installing or downgrading.",
+    back: "Get official FM-1 V15 from M-VAVE and select the unmodified FM-1.fwsc. The browser validates it locally; it is not sent to a server.",
+    stockTitle: "Return to official V15", stockFile: "Official FM-1.fwsc", stockGo: "Back up and return to official V15",
+    "stockBackup": "If you want to keep your MASHINA data before returning to official V15, save a complete backup in Web Library.",
+    stockRecovery: "Resume an interrupted update: I already saved a complete backup to this computer",
+    stockValid: "Official V15 verified", stockConfirm: "Has the complete backup file been saved to this computer? Continue to return to official V15. Official V15 cannot open JIANT music.",
+    stockNeedBackup: "An update loader cannot export a backup. Only select resume if you already saved a complete backup.",
+    stockUnsupported: "This firmware does not support complete backups. Install the current JIANT first.",
+    backup: "Saving complete backup ", stockError: "Cannot validate official firmware: ",
+    nomidi: "This browser cannot do it. Open the page in Chrome or Edge.", loadfail: "Could not load: ",
+    start: "Starting", verify: "Verifying", loader: "Switching to update mode", write: "Writing",
+    reboot: "Restarting", done: "Done", stopped: "Stopped. Replug the USB cable and press Install again.",
+    error: "Error: ",
+    denied: "MIDI (SysEx) access was not allowed. Allow MIDI in the site settings (address bar) and press Install again.",
+    blocked: "MIDI is blocked for this site (once its prompt was dismissed or refused, the browser stops asking). Tap the icon left of the address → Permissions (Site settings) → MIDI device control → Allow. Reload the page and press Install again.",
+    notfound: "FM-1 not found. Check the USB cable (a data cable), close other apps that use MIDI, and press Install again.",
+    model: "The connected device is not an FM-1.",
+    lost: "The USB connection was lost. Replug it and press Install again.",
+    noloader: "The FM-1 in update mode was not found. Replug the USB cable and press Install again (it stays in update mode until it is finished).",
+    noreturn: "The FM-1 did not come back. Power-cycle it.",
+    mismatch: "Written, but the FM-1 reports another version: ",
+    badpkg: "The file to install is damaged. Reload the page.",
+    leave: "Writing. Do not close the page.",
+    license: "GPL-3.0, no warranty. Source:",
+    n085Title: "Before you install 0.8.5",
+    n085What: "New in 0.8.5, DRUM-X octaves: in the centre octave (OCT 0) the kit plays as it always did. In the octaves above, the same sounds ratchet in time (+1 x2, +2 x4, +3 x8); below, they play with another touch: −1 SHORT (half the decay), −2 GHOST (short, softer, darker: ghost notes), −3 FLAM (a soft grace hit ~20 ms before the hit). Each sound of the kit keeps its own: a hi-hat ratchet does not repeat the kick on the same step.",
+    n085Risk: "Existing songs may sound different: MIDI notes outside the GM map (35–81) sent to a DRUM track, which played as their octave until now (for example 24, or 84 and up), now trigger those variations; keys with OCT moved no longer change the sound, they ratchet / play SHORT / GHOST / FLAM. Notes stored in the steps play as before.",
+    n085Keep: "To keep the old sound, move those notes to the centre octave (36–47, or the GM map 35–81) in your DAW or sequencer. Before installing, save a complete backup of your projects with the editor (Backup) or with Return to official V15 below.",
+    n085Confirm: "0.8.5 adds the DRUM-X octaves: drum notes outside the centre octave now play as ratchets / SHORT / GHOST / FLAM (existing songs may change). Have you saved a backup of your projects? OK installs it.",
+  },
+};
+/* (0.9.11) Spanish (most of JIANT's people), the messages of every failure the installer tells apart, and the
+ * troubleshooting box of each (tip_<code>: the steps, split at "|") */
+Object.assign(TEXT.en, {
+  intro: "Connect the FM-1 by USB. (Works in Chrome or Edge on a computer; Chrome on Android may work too. Not on iPhone/iPad.)",
+  back: "Get official FM-1 V15 from M-VAVE and select the unmodified FM-1.fwsc. The browser validates it locally; it is not sent to a server.",
+  stockWhere: "On M-VAVE's download page, find the FM-1, download firmware V15, unzip it and select the file FM-1.fwsc (699,956 bytes). This page cannot download it for you: the official firmware is M-VAVE's and not ours to redistribute.",
+  notfound: "FM-1 not found: no MIDI port of an FM-1 answered.",
+  nomidi: "This browser has no WebMIDI. Open the page in Chrome or Edge.",
+  nomidiIos: "iPhone and iPad cannot do it: no browser there has WebMIDI (Apple does not allow it). Use a computer (Windows, Mac, Linux, Chromebook) with Chrome or Edge.",
+  nomidiSafari: "Safari has no WebMIDI. Open this page in Chrome or Edge.",
+  nomidiFirefox: "This Firefox has no WebMIDI. Use Chrome or Edge (recommended), or update Firefox.",
+  midifail: "The browser could not start MIDI. ",
+  busy: "The FM-1 is connected, but another program is using its MIDI port: ",
+  noanswer: "There is an FM-1 port, but it does not answer: ",
+  noupdate: "The FM-1 did not start the update: nothing was written. Found: ",
+  newstock: "This FM-1 runs an official firmware newer than V15, which this installer does not know yet: nothing was written. Return to official V15 first with the button below, then install again. Found: ",
+  skiff: "This FM-1 runs Skiff (another custom firmware, a Felucca fork): nothing was written. Return to official V15 first with the button below (it saves Skiff's songs to a file first), then install. Found: ",
+  felucca: "This FM-1 runs Felucca: nothing was written. Return to official V15 first with the button below (it saves a complete backup, user samples included), then install JIANT. Found: ",
+  resuming: "The FM-1 is in update mode: the write goes on. ",
+  stockAgainConfirm: "This FM-1 already runs official V15. Write official V15 again? ",
+  backupFailConfirm: "The backup could not be completed. OK = continue to official V15 WITHOUT a backup (the songs on the FM-1 are lost). Cancel = stop here, nothing is written. Error: ",
+  nobackupConfirm: "This firmware cannot make a complete backup from this page (save your songs with its own tools first if you need them). OK = return to official V15 now WITHOUT a backup (the songs on the FM-1 are lost). Cancel = stop. Firmware: ",
+  backupfail: "The backup failed; nothing was written: ",
+  bktimeout: "The FM-1 stopped answering. ",
+  saved: "Backup saved (your Downloads folder): ",
+  stockZip: "That is the downloaded archive, not the firmware: unzip it first and select FM-1.fwsc inside. Selected: ",
+  stockCustom: "That is a custom firmware package (JIANT, Felucca, Skiff), not the official one: select M-VAVE's FM-1.fwsc of V15. Selected: ",
+  stockOtherVer: "That is another official version: this page needs V15 exactly. Selected: ",
+  stockNotV15: "That file is not official V15's FM-1.fwsc (V15's is 699,956 bytes). Selected: ",
+  stockModified: "The file has V15's size but not its contents (modified or damaged): download it again from M-VAVE. ",
+  tipTitle: "What to do",
+  reportTitle: "Log and report.",
+  reportWhy: "If it does not work, press COPY REPORT and include the log in an issue at the MASHINA GitHub repository.",
+  copyReport: "COPY REPORT", copied: "Copied: paste it in your message.", copyFail: "Could not copy: select the text below and copy it.",
+  editionSample: "SAMPLE (par13b): sample playback replaces ADD. Load samples in the web editor. Back up projects before switching editions; ADD sounds are not converted into samples.",
+  editionAdd: "ADD (par10): additive synthesis, without SAMPLE. This earlier firmware has a different feature set. Back up projects before switching; sample audio is not included in project backups.",
+  editionStandard: "Choose SAMPLE for samples or ADD par10 for additive synthesis. Stable par12 has neither engine. Back up projects before changing versions.",
+  chStable: "Public installer: stable and alternative editions.", chPreview: "PREVIEW channel: main as it is now, not approved yet.",
+  toPreview: "Preview installer (next version)", toStable: "Stable installer",
+  bootCheck: "Is it in boot mode (WL80UBOOT)?",
+  bootFound: "The FM-1 is in the chip's boot mode (WL80UBOOT): its firmware does not start. Replug it with a good data cable straight into the computer and press Install again. If it stays like that, recovering it needs FM-1 Transporter (link above).",
+  bootNone: "No FM-1 in boot mode (WL80UBOOT) was found or chosen.",
+  editorOpen: "The JIANT editor was open in another tab: it was disconnected for the install.",
+  tip_nomidi: "Install Chrome (google.com/chrome) or use Edge, and open this same page there.|Android: Chrome with the FM-1 on a USB-C OTG cable may work, but a computer is safer.|Brave or Opera: allow MIDI devices for this site, or use Chrome.",
+  tip_nomidiIos: "Use a computer with Chrome or Edge (Windows, Mac, Linux or a Chromebook).|The emulator and the manual do work on the iPhone; the installer and the editor need USB MIDI.",
+  tip_denied: "Click the icon left of the address (sliders or padlock) → Site settings → MIDI devices → Allow.|Reload the page and press the button again.|Firefox: accept the 'site permission add-on' it offers. Brave: turn Shields off for this site.",
+  tip_midifail: "Close the M-VAVE app, DAWs and MIDI tools.|Unplug and replug the FM-1, then reload the page.|Restart the browser (on Windows, after sleep, MIDI sometimes needs it).",
+  tip_busy: "Close the M-VAVE app, your DAW (Ableton, FL Studio, Reaper…), MIDI-OX and other tabs with the JIANT editor or another MIDI page.|On Windows only one program at a time can use a MIDI port.|Unplug and replug the FM-1, reload this page and press the button again.",
+  tip_notfound: "Switch the FM-1 on (its screen showing).|Use a USB cable that carries data: many cables only charge. Try another one.|Plug it straight into the computer, no hub or dock.|Close the M-VAVE app, DAWs and the editor.|Still nothing? Press 'Is it in boot mode?' and COPY REPORT.",
+  tip_noanswer: "Unplug the FM-1, switch it off and on, plug it in again and retry.|Close programs that may be talking to it (M-VAVE app, DAW, editor).|A very old official firmware may not answer the web updater: update it to V15 with M-VAVE's updater first.",
+  tip_noupdate: "Stop playback, switch the FM-1 off and on, and retry.|USB straight into the computer, no hub.|If it repeats, update it with M-VAVE's official updater, then come back.",
+  tip_model: "Unplug other USB MIDI devices and keep only the FM-1.",
+  tip_oldstock: "Open 'Return to official V15' below, select M-VAVE's FM-1.fwsc of V15 and press its button (an official firmware needs no backup).|When it says Done, press Install.",
+  tip_newstock: "Open 'Return to official V15' below, select FM-1.fwsc of V15 and press its button.|When it says Done, press Install.|Tell us which version it is (COPY REPORT).",
+  tip_skiff: "Open 'Return to official V15' below, select FM-1.fwsc and press its button: it saves Skiff's backup file first (only Skiff's editor can restore it), then writes V15.|When it says Done, press Install.|JIANT cannot open Skiff's songs.",
+  tip_felucca: "Open 'Return to official V15' below, select FM-1.fwsc and press its button: it saves a complete Felucca backup (samples included), then writes V15.|When it says Done, press Install.|JIANT has no user samples: keep your WAVs. The JIANT editor can restore the songs and presets of that backup.",
+  tip_otherfw: "Open 'Return to official V15' below and follow it. If that firmware cannot make a backup the page asks before going on without one.|When it says Done, press Install.",
+  tip_noloader: "Do not switch the FM-1 off. Replug the USB cable (another USB port if you can) and press Install again: it goes on where it was.|Windows: the first time, installing the driver for the update mode can take a minute. Wait, then press Install again.|Still nothing? Press 'Is it in boot mode?' and COPY REPORT.",
+  tip_stopped: "Replug the USB cable straight into the computer and press the same button again: it resumes.|Do not switch the FM-1 off while it is in update mode.",
+  tip_lost: "Replug the USB cable and press the same button again: it resumes.|Use another cable or USB port; avoid hubs. Do not switch the FM-1 off.",
+  tip_noreturn: "Switch the FM-1 off and on. If it starts, it is done (MENU > ABOUT shows the version).|If the screen stays black, connect it and press Install again; also try 'Is it in boot mode?'.",
+  tip_mismatch: "Switch it off and on and look at MENU > ABOUT. Press COPY REPORT and tell us.",
+  tip_loadfail: "Reload the page (Ctrl+F5), or pick the latest version.|Check the connection; an ad blocker may block the download.",
+  tip_stockNeedBackup: "If you already saved the backup, tick 'Resume an interrupted update' and press again.|If not, press Install to finish putting JIANT back, back up, then return.",
+  tip_stockUnsupported: "Install the current JIANT first (Install), then press Return to official V15 again: it then saves your songs.",
+  tip_backupfail: "Stop playback (no backup while it plays), keep the cable still and try again.|Close the editor and other MIDI programs.",
+  tip_stock: "On M-VAVE's download page, FM-1: download firmware V15.|Unzip it (right click → Extract all).|Select the FM-1.fwsc inside (699,956 bytes).",
+  tip_error: "Press COPY REPORT and send it to us (GitHub issues, or where you found the link).",
+});
+Object.assign(TEXT.ja, {
+  intro: "FM-1 を USB で接続してください。（パソコンの Chrome か Edge で使えます。Android の Chrome でも動く場合があります。iPhone/iPad では使えません）",
+  stockWhere: "M-VAVE のダウンロードページで FM-1 のファームウェア V15 をダウンロードし、展開して FM-1.fwsc（699,956 バイト）を選んでください。公式ファームウェアは M-VAVE のもので再配布できないため、このページからはダウンロードできません。",
+  notfound: "FM-1 が見つかりません。FM-1 の MIDI ポートが応答しませんでした。",
+  nomidi: "このブラウザには WebMIDI がありません。Chrome か Edge で開いてください。",
+  nomidiIos: "iPhone・iPad では使えません（どのブラウザにも WebMIDI がありません）。Chrome か Edge の入ったパソコン（Windows、Mac、Linux、Chromebook）を使ってください。",
+  nomidiSafari: "Safari には WebMIDI がありません。Chrome か Edge で開いてください。",
+  nomidiFirefox: "この Firefox には WebMIDI がありません。Chrome か Edge（推奨）を使うか、Firefox を更新してください。",
+  midifail: "ブラウザが MIDI を開始できませんでした。",
+  busy: "FM-1 は接続されていますが、別のプログラムがその MIDI ポートを使っています: ",
+  noanswer: "FM-1 のポートはありますが応答しません: ",
+  noupdate: "FM-1 が更新を始めませんでした。何も書き込んでいません。検出: ",
+  newstock: "この FM-1 には V15 より新しい公式ファームウェアが入っています（このインストーラーは未対応）。書き込みませんでした。下のボタンで先に公式V15に戻してから、もう一度インストールしてください。検出: ",
+  skiff: "この FM-1 には Skiff（Felucca から派生した別のカスタムファームウェア）が入っています。書き込みませんでした。下のボタンで先に公式V15に戻してください（先に Skiff の曲をファイルに保存します）。それからインストールしてください。検出: ",
+  felucca: "この FM-1 には Felucca が入っています。書き込みませんでした。下のボタンで先に公式V15に戻してください（ユーザーサンプルを含む全体バックアップを保存します）。それから JIANT をインストールしてください。検出: ",
+  resuming: "FM-1 は書き込みモードです。書き込みを続けます。",
+  stockAgainConfirm: "この FM-1 にはすでに公式V15が入っています。もう一度公式V15を書き込みますか？ ",
+  backupFailConfirm: "バックアップを完了できませんでした。OK = バックアップなしで公式V15へ進む（FM-1 の曲は失われます）。キャンセル = ここで中止（何も書き込みません）。エラー: ",
+  nobackupConfirm: "このファームウェアはこのページから全体バックアップを取れません（必要なら先にそのファームウェアのツールで曲を保存してください）。OK = バックアップなしで今すぐ公式V15に戻す（FM-1 の曲は失われます）。キャンセル = 中止。ファームウェア: ",
+  backupfail: "バックアップに失敗しました。何も書き込んでいません: ",
+  bktimeout: "FM-1 が応答しなくなりました。",
+  saved: "バックアップを保存しました（ダウンロードフォルダ）: ",
+  stockZip: "それはダウンロードした圧縮ファイルです。先に展開して中の FM-1.fwsc を選んでください。選択: ",
+  stockCustom: "それはカスタムファームウェア（JIANT、Felucca、Skiff）のファイルです。M-VAVE の V15 の FM-1.fwsc を選んでください。選択: ",
+  stockOtherVer: "それは別の公式バージョンです。このページには V15 が必要です。選択: ",
+  stockNotV15: "そのファイルは公式V15の FM-1.fwsc ではありません（V15 は 699,956 バイト）。選択: ",
+  stockModified: "V15 と同じサイズですが内容が違います（変更または破損）。M-VAVE からもう一度ダウンロードしてください。",
+  tipTitle: "対処方法",
+  reportTitle: "ログとレポート。",
+  reportWhy: "うまくいかないときは「レポートをコピー」を押し、MASHINA の GitHub リポジトリの Issue にログを貼り付けてください。",
+  copyReport: "レポートをコピー", copied: "コピーしました。メッセージに貼り付けてください。", copyFail: "コピーできませんでした。下のテキストを選択してコピーしてください。",
+  editionSample: "SAMPLE（par13b）: ADD の代わりにサンプル再生を搭載しています。サンプルはウェブエディタで読み込んでください。エディションを切り替える前にプロジェクトをバックアップしてください。ADD の音色はサンプルには変換されません。",
+  editionAdd: "ADD（par10）: 加算合成を搭載し、SAMPLE は含まれていません。この旧バージョンのファームウェアは機能構成が異なります。切り替える前にプロジェクトをバックアップしてください。サンプルの音声データはプロジェクトのバックアップには含まれません。",
+  editionStandard: "サンプル再生には SAMPLE、加算合成には ADD par10 を選んでください。安定版 par12 には、どちらの音源エンジンも含まれていません。バージョンを変更する前にプロジェクトをバックアップしてください。",
+  chStable: "安定版チャンネル: 承認済みのバージョン。", chPreview: "プレビュー版チャンネル: 現在の main（未承認）。",
+  toPreview: "プレビュー版インストーラー（次のバージョン）", toStable: "安定版インストーラー",
+  bootCheck: "ブートモード（WL80UBOOT）？",
+  bootFound: "FM-1 はチップのブートモード（WL80UBOOT）です。ファームウェアが起動していません。良いデータ用ケーブルでパソコンに直接つなぎ直し、もう一度インストールを押してください。それでも変わらない場合は、復旧に FM-1 Transporter が必要です（上のリンク）。",
+  bootNone: "ブートモード（WL80UBOOT）の FM-1 は見つからないか、選ばれませんでした。",
+  editorOpen: "別のタブで JIANT エディタが開いていました。インストールのため切断しました。",
+  tip_nomidi: "Chrome（google.com/chrome）をインストールするか Edge を使い、このページを開いてください。|Android: USB-C OTG ケーブルでつないだ Chrome で動く場合がありますが、パソコンのほうが安全です。|Brave・Opera: このサイトで MIDI デバイスを許可するか、Chrome を使ってください。",
+  tip_nomidiIos: "Chrome か Edge の入ったパソコン（Windows、Mac、Linux、Chromebook）を使ってください。|エミュレーターとマニュアルは iPhone でも使えます。インストーラーとエディタには USB MIDI が必要です。",
+  tip_denied: "アドレスバー左のアイコン → サイトの設定 → MIDI デバイス → 許可。|ページを再読み込みして、もう一度ボタンを押してください。|Firefox: 表示される「サイト権限アドオン」を許可してください。Brave: このサイトの Shields をオフにしてください。",
+  tip_midifail: "M-VAVE アプリ、DAW、MIDI ツールを閉じてください。|FM-1 を挿し直して、ページを再読み込みしてください。|ブラウザを再起動してください（Windows ではスリープ後に必要なことがあります）。",
+  tip_busy: "M-VAVE アプリ、DAW（Ableton、FL Studio、Reaper など）、MIDI-OX、JIANT エディタなど MIDI を使う他のタブを閉じてください。|Windows では 1 つの MIDI ポートを同時に使えるのは 1 つのプログラムだけです。|FM-1 を挿し直し、このページを再読み込みして、もう一度押してください。",
+  tip_notfound: "FM-1 の電源を入れてください（画面が表示された状態）。|データ通信用の USB ケーブルを使ってください（充電専用のケーブルが多いです）。別のケーブルも試してください。|ハブやドックを使わず、パソコンに直接つないでください。|M-VAVE アプリ、DAW、エディタを閉じてください。|それでも見つからないときは「ブートモード？」と「レポートをコピー」を押してください。",
+  tip_noanswer: "FM-1 を外して電源を入れ直し、もう一度つないでやり直してください。|FM-1 と通信している可能性のあるプログラム（M-VAVE アプリ、DAW、エディタ）を閉じてください。|とても古い公式ファームウェアはウェブ更新に応答しないことがあります。先に M-VAVE のアップデーターで V15 にしてください。",
+  tip_noupdate: "再生を止め、FM-1 の電源を入れ直してやり直してください。|ハブを使わずパソコンに直接つないでください。|繰り返す場合は M-VAVE の公式アップデーターで更新してから、ここに戻ってください。",
+  tip_model: "他の USB MIDI 機器を外し、FM-1 だけをつないでください。",
+  tip_oldstock: "下の「公式V15に戻す」を開き、M-VAVE の V15 の FM-1.fwsc を選んでボタンを押してください（公式ファームウェアにはバックアップ不要）。|「完了しました」と出たら、インストールを押してください。",
+  tip_newstock: "下の「公式V15に戻す」を開き、V15 の FM-1.fwsc を選んでボタンを押してください。|「完了しました」と出たら、インストールを押してください。|どのバージョンだったか知らせてください（レポートをコピー）。",
+  tip_skiff: "下の「公式V15に戻す」を開き、FM-1.fwsc を選んでボタンを押してください。先に Skiff のバックアップファイルを保存し（復元は Skiff のエディタのみ）、それから V15 を書き込みます。|「完了しました」と出たら、インストールを押してください。|JIANT では Skiff の曲は開けません。",
+  tip_felucca: "下の「公式V15に戻す」を開き、FM-1.fwsc を選んでボタンを押してください。Felucca の全体バックアップ（サンプルを含む）を保存してから V15 を書き込みます。|「完了しました」と出たら、インストールを押してください。|JIANT にはユーザーサンプルがありません。WAV は手元に残してください。曲とプリセットは JIANT エディタで復元できます。",
+  tip_otherfw: "下の「公式V15に戻す」を開いて進めてください。そのファームウェアがバックアップを取れない場合は、バックアップなしで続けるか確認します。|「完了しました」と出たら、インストールを押してください。",
+  tip_noloader: "FM-1 の電源を切らないでください。USB を挿し直し（できれば別のポート）、もう一度インストールを押すと続きから書き込みます。|Windows: 初回は書き込みモード用のドライバーのインストールに 1 分ほどかかることがあります。待ってからもう一度押してください。|それでも見つからないときは「ブートモード？」と「レポートをコピー」を押してください。",
+  tip_stopped: "USB をパソコンに直接挿し直し、同じボタンをもう一度押すと再開します。|書き込みモードの間は FM-1 の電源を切らないでください。",
+  tip_lost: "USB を挿し直し、同じボタンをもう一度押すと再開します。|別のケーブルやポートを使い、ハブは避けてください。電源は切らないでください。",
+  tip_noreturn: "FM-1 の電源を入れ直してください。起動すれば完了です（MENU > ABOUT にバージョン）。|画面が黒いままなら、つないでもう一度インストールを押してください。「ブートモード？」も試してください。",
+  tip_mismatch: "電源を入れ直し、MENU > ABOUT を確認してください。「レポートをコピー」を押して知らせてください。",
+  tip_loadfail: "ページを再読み込み（Ctrl+F5）するか、最新のバージョンを選んでください。|接続を確認してください。広告ブロッカーがダウンロードを止めることがあります。",
+  tip_stockNeedBackup: "バックアップを保存済みなら「更新中断の再開」にチェックして、もう一度押してください。|まだなら、インストールを押して JIANT に戻し、バックアップしてから戻してください。",
+  tip_stockUnsupported: "先に最新の JIANT をインストールし（インストール）、もう一度「公式V15に戻す」を押してください。曲を保存できるようになります。",
+  tip_backupfail: "再生を止め（再生中はバックアップできません）、ケーブルを動かさずにやり直してください。|エディタや他の MIDI プログラムを閉じてください。",
+  tip_stock: "M-VAVE のダウンロードページの FM-1 から、ファームウェア V15 をダウンロードします。|展開します（右クリック → すべて展開）。|中の FM-1.fwsc（699,956 バイト）を選びます。",
+  tip_error: "「レポートをコピー」を押して送ってください（GitHub の Issues、またはリンクを見つけた場所）。",
+});
+TEXT.es = {
+  intro: "Conectá el FM-1 por USB. (Funciona en Chrome o Edge en una computadora; en Android con Chrome puede funcionar. En iPhone/iPad no.)",
+  warn: "No desconectes el cable USB mientras escribe.",
+  samples: "Compatibilidad: MASHINA v1.0 no reproduce samples de usuario de Felucca. Antes de cambiar de firmware, conservá tus WAV originales y un backup completo.",
+    dual: "MASHINA v1.0: seis pistas MIDI, zonas de notas y velocidad, afinación por pista, sintetizadores ATMOS / BRASS / INDUSTRIAL, EQ y 32 macros MIDI. Conectá hasta dos controladores MIDI Bluetooth compatibles directamente al FM1. Se recuerdan y se reconectan de forma independiente.",
+  install: "Instalar",
+  firstTitle: "Antes de instalar MASHINA",
+  "firstText": "Al instalar v1.0 desde otro firmware o una versión anterior incompatible, se borran automáticamente los presets, proyectos y ajustes. Guardá primero lo que quieras conservar. Las actualizaciones compatibles de MASHINA conservan los datos.",
+  firstStock: "Volver al V15 oficial",
+  "firstOk": "Mantené el FM1 encendido y conectado hasta que arranque. No hace falta inicializarlo por separado.",
+  "webLibrary": "Biblioteca web",
+  checking: "Revisando el firmware del FM-1…",
+  oldstock: "Este FM-1 tiene un firmware oficial más viejo: no se escribió nada. Primero actualizalo al V15 oficial con el botón de abajo (desde un firmware oficial no hace falta backup) y después apretá Instalar de nuevo. Encontrado: ",
+  officialConfirm: "Este FM-1 tiene firmware oficial: se actualiza al V15 oficial (esta página no puede hacer backup de los temas de un firmware oficial). ¿Seguir? ",
+  otherfw: "Este FM1 no tiene el V15 oficial ni un JIANT reconocido: no se escribió nada. Volvé al V15 oficial antes de probar MASHINA. Detectado: ",
+  editor: "Editor web de MASHINA",
+  verLabel: "Versión:", verOld: "También podés volver a una versión anterior (la más nueva arriba). Un proyecto guardado por una versión más nueva puede no abrir bien en una anterior: hacé backup con el editor antes.", latest: "la última", manual: "Manual:",
+  direct: "Conectá el cable USB directo a la computadora. No hace falta probe ni Transporter.",
+  brick: "Si una instalación falla y el FM-1 ya no arranca, recuperarlo necesita un Transporter:",
+  beta: "Guardá un respaldo de los proyectos, los presets de usuario y la configuración antes de instalar o volver a una versión anterior.",
+  back: "Conseguí el FM-1 V15 oficial de M-VAVE y elegí el FM-1.fwsc sin modificar. El navegador lo verifica localmente; no se envía a ningún servidor.",
+  stockWhere: "En la página de descargas de M-VAVE buscá el FM-1, bajá el firmware V15, descomprimilo y elegí el archivo FM-1.fwsc (699.956 bytes). Esta página no puede bajarlo por vos: el firmware oficial es de M-VAVE y no podemos redistribuirlo.",
+  stockTitle: "Volver al V15 oficial", stockFile: "FM-1.fwsc oficial", stockGo: "Hacer backup y volver al V15 oficial",
+  "stockBackup": "Si querés conservar tus datos de MASHINA antes de volver a V15, guardá un respaldo completo en Web Library.",
+  stockRecovery: "Retomar una actualización interrumpida: ya guardé un backup completo en esta computadora",
+  stockValid: "V15 oficial verificado", stockConfirm: "¿Se guardó el archivo de backup completo en esta computadora? Seguí para volver al V15 oficial. El V15 oficial no puede abrir la música de JIANT.",
+  stockNeedBackup: "Desde el modo de actualización no se puede exportar un backup. Marcá «retomar» solo si ya guardaste un backup completo.",
+  stockUnsupported: "Este firmware no hace backups completos. Primero instalá el JIANT actual.",
+  backup: "Guardando el backup completo ", stockError: "No se puede validar el firmware oficial: ",
+  nomidi: "Este navegador no tiene WebMIDI. Abrí la página en Chrome o Edge.", loadfail: "No se pudo cargar: ",
+  nomidiIos: "En iPhone y iPad no se puede: ningún navegador ahí tiene WebMIDI (Apple no lo permite). Usá una computadora (Windows, Mac, Linux, Chromebook) con Chrome o Edge.",
+  nomidiSafari: "Safari no tiene WebMIDI. Abrí esta página en Chrome o Edge.",
+  nomidiFirefox: "Este Firefox no tiene WebMIDI. Usá Chrome o Edge (recomendado), o actualizá Firefox.",
+  start: "Empezando", verify: "Verificando", loader: "Pasando al modo de actualización", write: "Escribiendo",
+  reboot: "Reiniciando", done: "Listo", stopped: "Se detuvo. Volvé a conectar el cable USB y apretá Instalar de nuevo.",
+  error: "Error: ",
+  denied: "No se permitió el acceso a MIDI (SysEx). Permití MIDI en la configuración del sitio (barra de direcciones) y apretá el botón de nuevo.",
+  blocked: "MIDI está bloqueado para este sitio (si cerraste o rechazaste el aviso, el navegador ya no pregunta). Tocá el ícono a la izquierda de la dirección → Permisos (Configuración del sitio) → Dispositivos MIDI → Permitir. Recargá la página y apretá Instalar de nuevo.",
+  midifail: "El navegador no pudo iniciar MIDI. ",
+  notfound: "No se encontró el FM-1: ningún puerto MIDI de un FM-1 respondió.",
+  busy: "El FM-1 está conectado, pero otro programa está usando su puerto MIDI: ",
+  noanswer: "Hay un puerto del FM-1, pero no responde: ",
+  noupdate: "El FM-1 no empezó la actualización: no se escribió nada. Encontrado: ",
+  model: "El equipo conectado no es un FM-1. ",
+  lost: "Se perdió la conexión USB. Volvé a conectarlo y apretá Instalar de nuevo.",
+  noloader: "No se encontró el FM-1 en modo de actualización. Volvé a conectar el cable USB y apretá Instalar de nuevo (sigue en modo de actualización hasta terminar).",
+  noreturn: "El FM-1 no volvió. Apagalo y prendelo.",
+  mismatch: "Se escribió, pero el FM-1 informa otra versión: ",
+  badpkg: "El archivo a instalar está dañado. Recargá la página.",
+  leave: "Escribiendo. No cierres la página.",
+  license: "GPL-3.0, sin garantía. Código:",
+  newstock: "Este FM-1 tiene un firmware oficial más nuevo que el V15, que este instalador todavía no conoce: no se escribió nada. Primero volvé al V15 oficial con el botón de abajo y después instalá de nuevo. Encontrado: ",
+  skiff: "Este FM-1 tiene Skiff (otro firmware custom, derivado de Felucca): no se escribió nada. Primero volvé al V15 oficial con el botón de abajo (antes guarda los temas de Skiff en un archivo) y después instalá. Encontrado: ",
+  felucca: "Este FM-1 tiene Felucca: no se escribió nada. Primero volvé al V15 oficial con el botón de abajo (guarda un backup completo, samples de usuario incluidos) y después instalá JIANT. Encontrado: ",
+  resuming: "El FM-1 está en modo de actualización: sigue la escritura. ",
+  stockAgainConfirm: "Este FM-1 ya tiene el V15 oficial. ¿Escribir el V15 oficial otra vez? ",
+  backupFailConfirm: "No se pudo completar el backup. Aceptar = seguir al V15 oficial SIN backup (se pierden los temas del FM-1). Cancelar = parar acá, no se escribe nada. Error: ",
+  nobackupConfirm: "Este firmware no puede hacer un backup completo desde esta página (si necesitás tus temas, guardalos antes con sus propias herramientas). Aceptar = volver ahora al V15 oficial SIN backup (se pierden los temas del FM-1). Cancelar = parar. Firmware: ",
+  backupfail: "Falló el backup; no se escribió nada: ",
+  bktimeout: "El FM-1 dejó de responder. ",
+  saved: "Backup guardado (tu carpeta de Descargas): ",
+  stockZip: "Ese es el archivo comprimido que bajaste, no el firmware: primero descomprimilo y elegí el FM-1.fwsc de adentro. Elegido: ",
+  stockCustom: "Ese es el paquete de un firmware custom (JIANT, Felucca, Skiff), no el oficial: elegí el FM-1.fwsc del V15 de M-VAVE. Elegido: ",
+  stockOtherVer: "Esa es otra versión oficial: esta página necesita exactamente el V15. Elegido: ",
+  stockNotV15: "Ese archivo no es el FM-1.fwsc del V15 oficial (el del V15 pesa 699.956 bytes). Elegido: ",
+  stockModified: "El archivo tiene el tamaño del V15 pero no su contenido (modificado o dañado): bajalo de nuevo de M-VAVE. ",
+  tipTitle: "Qué hacer",
+  reportTitle: "Registro e informe.",
+  reportWhy: "Si no funciona, apretá COPIAR INFORME e incluí el registro en un issue del repositorio GitHub de MASHINA.",
+  copyReport: "COPIAR INFORME", copied: "Copiado: pegalo en tu mensaje.", copyFail: "No se pudo copiar: seleccioná el texto de abajo y copialo.",
+  editionSample: "SAMPLE (par13b): reproduce samples en lugar de ADD. Cargalos desde el editor web. Hacé backup antes de cambiar de edición; los sonidos ADD no se convierten en samples.",
+  editionAdd: "ADD (par10): síntesis aditiva, sin SAMPLE. Es una versión anterior con diferencias de funciones. Hacé backup antes de cambiar; el audio de samples no está incluido en los backups de proyectos.",
+  editionStandard: "Elegí SAMPLE para samples o ADD par10 para síntesis aditiva. La estable par12 no incluye ninguno de esos motores. Hacé backup antes de cambiar de versión.",
+  chStable: "Instalador público: versión estable y ediciones alternativas.", chPreview: "Canal PREVIEW: main tal como está ahora, todavía sin aprobar.",
+  toPreview: "Instalador preview (la próxima versión)", toStable: "Instalador estable",
+  bootCheck: "¿Está en modo boot (WL80UBOOT)?",
+  bootFound: "El FM-1 está en el modo boot del chip (WL80UBOOT): su firmware no arranca. Volvé a conectarlo con un buen cable de datos directo a la computadora y apretá Instalar de nuevo. Si sigue así, recuperarlo necesita FM-1 Transporter (el enlace de arriba).",
+  bootNone: "No se encontró (ni se eligió) ningún FM-1 en modo boot (WL80UBOOT).",
+  editorOpen: "El editor de JIANT estaba abierto en otra pestaña: se desconectó para la instalación.",
+  tip_nomidi: "Instalá Chrome (google.com/chrome) o usá Edge, y abrí ahí esta misma página.|Android: Chrome con el FM-1 en un cable OTG USB-C puede funcionar, pero una computadora es más segura.|Brave u Opera: permití los dispositivos MIDI para este sitio, o usá Chrome.",
+  tip_nomidiIos: "Usá una computadora con Chrome o Edge (Windows, Mac, Linux o una Chromebook).|El emulador y el manual sí andan en el iPhone; el instalador y el editor necesitan MIDI por USB.",
+  tip_denied: "Hacé clic en el ícono a la izquierda de la dirección (los controles o el candado) → Configuración del sitio → Dispositivos MIDI → Permitir.|Recargá la página y apretá el botón de nuevo.|Firefox: aceptá el «complemento de permisos del sitio» que ofrece. Brave: desactivá los Shields para este sitio.",
+  tip_midifail: "Cerrá la app de M-VAVE, los DAW y las herramientas MIDI.|Desconectá y volvé a conectar el FM-1, y recargá la página.|Reiniciá el navegador (en Windows, después de suspender, a veces MIDI lo necesita).",
+  tip_busy: "Cerrá la app de M-VAVE, tu DAW (Ableton, FL Studio, Reaper…), MIDI-OX y otras pestañas con el editor de JIANT u otra página MIDI.|En Windows solo un programa a la vez puede usar un puerto MIDI.|Desconectá y volvé a conectar el FM-1, recargá esta página y apretá el botón de nuevo.",
+  tip_notfound: "Prendé el FM-1 (con la pantalla encendida).|Usá un cable USB de datos: muchos cables solo cargan. Probá con otro.|Conectalo directo a la computadora, sin hub ni dock.|Cerrá la app de M-VAVE, los DAW y el editor.|¿Nada? Apretá «¿Está en modo boot?» y COPIAR INFORME.",
+  tip_noanswer: "Desconectá el FM-1, apagalo y prendelo, conectalo de nuevo y reintentá.|Cerrá los programas que puedan estar hablándole (app de M-VAVE, DAW, editor).|Un firmware oficial muy viejo puede no responder al actualizador web: primero actualizalo al V15 con el actualizador de M-VAVE.",
+  tip_noupdate: "Pará la reproducción, apagá y prendé el FM-1, y reintentá.|USB directo a la computadora, sin hub.|Si se repite, actualizalo con el actualizador oficial de M-VAVE y después volvé acá.",
+  tip_model: "Desconectá los otros equipos MIDI USB y dejá solo el FM-1.",
+  tip_oldstock: "Abrí «Volver al V15 oficial» abajo, elegí el FM-1.fwsc del V15 de M-VAVE y apretá su botón (un firmware oficial no necesita backup).|Cuando diga Listo, apretá Instalar.",
+  tip_newstock: "Abrí «Volver al V15 oficial» abajo, elegí el FM-1.fwsc del V15 y apretá su botón.|Cuando diga Listo, apretá Instalar.|Contanos qué versión era (COPIAR INFORME).",
+  tip_skiff: "Abrí «Volver al V15 oficial» abajo, elegí el FM-1.fwsc y apretá su botón: primero guarda el archivo de backup de Skiff (solo el editor de Skiff lo restaura) y después escribe el V15.|Cuando diga Listo, apretá Instalar.|JIANT no puede abrir los temas de Skiff.",
+  tip_felucca: "Abrí «Volver al V15 oficial» abajo, elegí el FM-1.fwsc y apretá su botón: guarda un backup completo de Felucca (con los samples) y después escribe el V15.|Cuando diga Listo, apretá Instalar.|JIANT no tiene samples de usuario: guardá tus WAV. El editor de JIANT puede restaurar los temas y presets de ese backup.",
+  tip_otherfw: "Abrí «Volver al V15 oficial» abajo y seguilo. Si ese firmware no puede hacer backup, la página pregunta antes de seguir sin él.|Cuando diga Listo, apretá Instalar.",
+  tip_noloader: "No apagues el FM-1. Volvé a conectar el cable USB (en otro puerto si podés) y apretá Instalar de nuevo: sigue donde estaba.|Windows: la primera vez, instalar el driver del modo de actualización puede tardar un minuto. Esperá y apretá Instalar de nuevo.|¿Nada? Apretá «¿Está en modo boot?» y COPIAR INFORME.",
+  tip_stopped: "Volvé a conectar el cable USB directo a la computadora y apretá el mismo botón de nuevo: retoma.|No apagues el FM-1 mientras está en modo de actualización.",
+  tip_lost: "Volvé a conectar el cable USB y apretá el mismo botón de nuevo: retoma.|Usá otro cable u otro puerto USB; evitá los hubs. No apagues el FM-1.",
+  tip_noreturn: "Apagá y prendé el FM-1. Si arranca, ya está (MENU > ABOUT muestra la versión).|Si la pantalla queda negra, conectalo y apretá Instalar de nuevo; probá también «¿Está en modo boot?».",
+  tip_mismatch: "Apagalo y prendelo y mirá MENU > ABOUT. Apretá COPIAR INFORME y contanos.",
+  tip_loadfail: "Recargá la página (Ctrl+F5), o elegí la última versión.|Revisá la conexión; un bloqueador de anuncios puede frenar la descarga.",
+  tip_stockNeedBackup: "Si ya guardaste el backup, marcá «Retomar una actualización interrumpida» y apretá de nuevo.|Si no, apretá Instalar para terminar de volver a JIANT, hacé el backup y después volvé.",
+  tip_stockUnsupported: "Primero instalá el JIANT actual (Instalar) y después apretá «Volver al V15 oficial» de nuevo: ahí sí guarda tus temas.",
+  tip_backupfail: "Pará la reproducción (no hay backup mientras suena), no muevas el cable y reintentá.|Cerrá el editor y otros programas MIDI.",
+  tip_stock: "En la página de descargas de M-VAVE, FM-1: bajá el firmware V15.|Descomprimilo (clic derecho → Extraer todo).|Elegí el FM-1.fwsc de adentro (699.956 bytes).",
+  tip_error: "Apretá COPIAR INFORME y mandánoslo (GitHub issues, o donde encontraste el enlace).",
+  n085Title: "Aviso antes de instalar 0.8.5",
+  n085What: "Nuevo en 0.8.5, las octavas de DRUM-X: en la octava central (OCT 0) el kit suena como siempre. Una octava más arriba los mismos sonidos suenan en ratchet a tempo (+1 x2, +2 x4, +3 x8); más abajo, con otro toque: −1 SHORT (la mitad del decay), −2 GHOST (corto, más suave y oscuro: notas fantasma), −3 FLAM (un golpe suave ~20 ms antes del golpe). Cada sonido del kit lleva su propia variación: un hi-hat en ratchet no repite el bombo del mismo paso.",
+  n085Risk: "Puede cambiar canciones existentes: las notas MIDI fuera del mapa GM (35–81) que hoy una pista DRUM toca como su octava (por ejemplo 24, o 84 y más) ahora suenan como esas variantes; las teclas con OCT movido ya no cambian de sonido sino que hacen ratchet / SHORT / GHOST / FLAM. Las notas guardadas en los pasos suenan igual que antes.",
+  n085Keep: "Para conservar el sonido de antes, mové esas notas a la octava central (36–47, o el mapa GM 35–81) en tu DAW o secuenciador. Antes de instalar, guardá un backup completo de tus proyectos con el editor (Backup) o con «Volver al V15 oficial» abajo.",
+  n085Confirm: "0.8.5 agrega las octavas de DRUM-X: las notas de batería fuera de la octava central ahora suenan como ratchet / SHORT / GHOST / FLAM (pueden cambiar temas existentes). ¿Guardaste un backup de tus proyectos? Aceptar lo instala.",
+};
+TEXT.ru = {
+  "intro": "Подключите FM1 к компьютеру по USB (Chrome или Edge).",
+  "warn": "Не отсоединяйте USB-кабель во время прошивки.",
+  "samples": "Совместимость: MASHINA v1.0 не воспроизводит пользовательские сэмплы Felucca. При смене прошивки сохраните исходные WAV-файлы и полную резервную копию.",
+  "dual": "MASHINA v1.0: шесть MIDI-дорожек, зоны нот и velocity, настройка высоты по дорожкам, синтезаторы ATMOS / BRASS / INDUSTRIAL, EQ и 32 MIDI-макроса. Подключайте к FM1 до двух совместимых Bluetooth MIDI-контроллеров напрямую. Устройства запоминаются и восстанавливают соединение независимо.",
+  "install": "Установить",
+  "firstTitle": "Перед установкой MASHINA",
+  "firstText": "При установке v1.0 поверх другой прошивки или несовместимой старой версии MASHINA пресеты, проекты и настройки автоматически удаляются. Сохраните нужное заранее. Совместимые обновления MASHINA сохраняют данные.",
+  "firstStock": "Вернуться на официальную V15",
+  "firstOk": "Не отключайте питание и USB до запуска FM1. Дополнительная инициализация не нужна.",
+  "webLibrary": "Веб-библиотека",
+  "checking": "Проверяем прошивку FM1…",
+  "oldstock": "Установлена старая официальная прошивка. Ничего не записано. Сначала обновитесь до официальной V15 кнопкой ниже, затем повторите установку. Найдено: ",
+  "officialConfirm": "Установлена официальная прошивка FM1. Установить официальную V15? Эта страница не может сохранить композиции официальной прошивки.",
+  "otherfw": "Обнаружена прошивка, отличная от официальной V15 и распознаваемой JIANT. Ничего не записано. Сначала вернитесь на официальную V15. Найдено: ",
+  "editor": "Веб-редактор MASHINA",
+  "verLabel": "Версия:",
+  "verOld": "Можно установить более раннюю версию. Проекты из новой версии могут не открываться в старой. Сначала сохраните их через редактор.",
+  "latest": "последняя",
+  "manual": "Руководство:",
+  "direct": "Подключите USB напрямую к компьютеру. Дополнительные адаптеры не нужны.",
+  "brick": "Если прошивка не установится и FM1 перестанет запускаться, для восстановления может понадобиться Transporter:",
+  "beta": "Перед установкой или возвратом к прежней версии сохраните проекты, пользовательские пресеты и настройки.",
+  "back": "Скачайте официальную V15 для FM1 с сайта M-VAVE и выберите неизменённый файл FM-1.fwsc. Проверка выполняется локально в браузере.",
+  "stockWhere": "На странице загрузок M-VAVE найдите FM1, скачайте V15, распакуйте архив и выберите FM-1.fwsc (699 956 байт). Официальная прошивка принадлежит M-VAVE, поэтому здесь она не распространяется.",
+  "stockTitle": "Возврат к официальной V15",
+  "stockFile": "Официальный FM-1.fwsc",
+  "stockGo": "Сохранить копию и вернуть V15",
+  "stockBackup": "Чтобы сохранить данные MASHINA перед возвратом на V15, сохраните полную копию в Web Library.",
+  "stockRecovery": "Продолжить прерванное обновление: полная резервная копия уже сохранена",
+  "stockValid": "Официальная V15 проверена",
+  "stockConfirm": "Полная резервная копия сохранена на компьютере? Продолжить возврат к V15? Официальная V15 не откроет проекты JIANT.",
+  "stockNeedBackup": "В режиме загрузчика нельзя сохранить резервную копию. Продолжайте только при наличии уже сохранённой копии.",
+  "stockUnsupported": "Эта версия прошивки не поддерживает полное резервное копирование. Сначала установите совместимую версию MASHINA.",
+  "backup": "Сохранение полной резервной копии ",
+  "stockError": "Не удалось проверить официальную прошивку: ",
+  "nomidi": "Браузер не поддерживает Web MIDI. Откройте страницу в Chrome или Edge.",
+  "nomidiIos": "На iPhone и iPad нет Web MIDI. Используйте компьютер с Chrome или Edge.",
+  "nomidiSafari": "Safari не поддерживает Web MIDI. Используйте Chrome или Edge.",
+  "nomidiFirefox": "В этой версии Firefox недоступен Web MIDI. Используйте Chrome/Edge или обновите Firefox.",
+  "loadfail": "Не удалось загрузить: ",
+  "start": "Начало",
+  "verify": "Проверка",
+  "loader": "Переход в режим обновления",
+  "write": "Запись",
+  "reboot": "Перезапуск",
+  "done": "Готово",
+  "stopped": "Остановлено. Переподключите USB и повторите установку.",
+  "error": "Ошибка: ",
+  "denied": "Доступ к MIDI (SysEx) не разрешён. Разрешите MIDI в настройках сайта и повторите установку.",
+  "blocked": "MIDI заблокирован для сайта. Нажмите значок слева от адреса → Настройки сайта → MIDI-устройства → Разрешить. Перезагрузите страницу.",
+  "notfound": "FM1 не найден. Проверьте USB-кабель для передачи данных и закройте другие MIDI-программы.",
+  "model": "Подключённое устройство — не FM1.",
+  "lost": "Соединение USB потеряно. Переподключите устройство и повторите.",
+  "noloader": "FM1 в режиме обновления не обнаружен. Переподключите USB, не отключая питание, и повторите установку.",
+  "noreturn": "FM1 не перезапустился. Выключите и включите питание.",
+  "mismatch": "Запись завершена, но FM1 сообщает другую версию: ",
+  "badpkg": "Файл прошивки повреждён. Обновите страницу.",
+  "leave": "Идёт запись. Не закрывайте страницу.",
+  "license": "GPL-3.0, без гарантий. Исходный код:",
+  "newstock": "Найдена официальная прошивка новее V15. Ничего не записано. Сначала вернитесь к V15. Найдено: ",
+  "skiff": "Обнаружена Skiff. Ничего не записано. Сначала вернитесь к официальной V15 через раздел ниже. Найдено: ",
+  "felucca": "Обнаружена Felucca. Ничего не записано. Сначала сохраните резервную копию и вернитесь к официальной V15. Найдено: ",
+  "resuming": "FM1 в режиме обновления. Запись продолжается. ",
+  "stockAgainConfirm": "FM1 уже работает с официальной V15. Записать V15 повторно?",
+  "backupFailConfirm": "Не удалось завершить резервное копирование. OK — продолжить БЕЗ копии (данные FM1 будут утеряны). Отмена — остановить операцию. Ошибка: ",
+  "nobackupConfirm": "Эта прошивка не позволяет сохранить полную копию. OK — вернуть V15 БЕЗ копии (данные будут утеряны). Отмена — остановить. Прошивка: ",
+  "backupfail": "Ошибка резервного копирования. Ничего не записано: ",
+  "bktimeout": "FM1 перестал отвечать. ",
+  "saved": "Резервная копия сохранена (папка Загрузки): ",
+  "stockZip": "Это архив, а не файл прошивки. Распакуйте его и выберите FM-1.fwsc. Выбрано: ",
+  "stockCustom": "Это файл пользовательской прошивки, а не официальной V15. Выберите FM-1.fwsc от M-VAVE. Выбрано: ",
+  "stockOtherVer": "Это другая официальная версия. Требуется именно V15. Выбрано: ",
+  "stockNotV15": "Это не оригинальный файл V15 (его размер — 699 956 байт). Выбрано: ",
+  "stockModified": "Размер совпадает с V15, но содержимое повреждено или изменено. Скачайте файл заново.",
+  "midifail": "Не удалось запустить MIDI. ",
+  "busy": "FM1 подключён, но другая программа использует его MIDI-порт: ",
+  "noanswer": "MIDI-порт FM1 найден, но не отвечает: ",
+  "noupdate": "FM1 не начал обновление. Ничего не записано. Найдено: ",
+  "tipTitle": "Что делать",
+  "reportTitle": "Журнал и отчёт.",
+  "reportWhy": "Если что-то не работает, нажмите «КОПИРОВАТЬ ОТЧЁТ» и приложите журнал к обращению на GitHub проекта MASHINA.",
+  "copyReport": "КОПИРОВАТЬ ОТЧЁТ",
+  "copied": "Скопировано. Вставьте в сообщение.",
+  "copyFail": "Не удалось скопировать. Выделите и скопируйте текст ниже.",
+  "editionSample": "SAMPLE: воспроизведение сэмплов вместо ADD. Загружайте сэмплы через редактор. Сохраняйте проекты перед сменой редакции.",
+  "editionAdd": "ADD: аддитивный синтез без SAMPLE. При смене версии сохраните проекты.",
+  "editionStandard": "Выберите подходящую редакцию. Перед сменой версии сохраните резервную копию проектов.",
+  "chStable": "Стабильный установщик.",
+  "chPreview": "Предварительная версия из ветки main.",
+  "toPreview": "Предварительный установщик",
+  "toStable": "Стабильный установщик",
+  "bootCheck": "Устройство в режиме загрузчика (WL80UBOOT)?",
+  "bootFound": "FM1 находится в режиме загрузчика WL80UBOOT: обычная прошивка не запускается. Переподключите его качественным USB-кабелем и повторите. При необходимости используйте FM-1 Transporter.",
+  "bootNone": "FM1 в режиме загрузчика не найден.",
+  "editorOpen": "Редактор MASHINA в другой вкладке отключён перед прошивкой.",
+  "tip_nomidi": "Установите Chrome или используйте Edge.|На Android через USB-C OTG может работать, но компьютер надёжнее.|Разрешите MIDI для этого сайта.",
+  "tip_nomidiIos": "Используйте Windows, macOS, Linux или Chromebook с Chrome/Edge.|Эмулятор и руководство можно открыть на телефоне, но для прошивки нужен USB MIDI.",
+  "tip_denied": "Нажмите значок слева от адреса → Настройки сайта → MIDI-устройства → Разрешить.|Перезагрузите страницу и повторите установку.",
+  "tip_midifail": "Закройте DAW, приложение M-VAVE и другие MIDI-программы.|Переподключите FM1 и перезагрузите страницу.|При необходимости перезапустите браузер.",
+  "tip_busy": "Закройте DAW, MIDI-OX и другие вкладки с редактором.|Один MIDI-порт может быть занят другой программой.|Переподключите устройство и попробуйте снова.",
+  "tip_notfound": "Включите FM1.|Используйте USB-кабель с передачей данных.|Подключите напрямую к компьютеру, без хаба.|Закройте остальные MIDI-программы.",
+  "tip_noanswer": "Выключите и включите FM1 и переподключите USB.|Закройте другие MIDI-программы.|При старой официальной прошивке сначала установите V15.",
+  "tip_noupdate": "Остановите воспроизведение и перезапустите FM1.|Подключите USB напрямую.|Если проблема повторяется, используйте официальный установщик M-VAVE.",
+  "tip_model": "Отключите другие USB MIDI-устройства и оставьте только FM1.",
+  "tip_oldstock": "Откройте «Возврат к официальной V15», выберите FM-1.fwsc и подтвердите.|После завершения снова нажмите «Установить».",
+  "tip_newstock": "Вернитесь к V15 через соответствующий раздел.|После завершения нажмите «Установить».|При ошибке скопируйте отчёт.",
+  "tip_skiff": "Вернитесь к V15, предварительно сохранив проекты Skiff.|После завершения установите MASHINA.|Проекты Skiff могут быть несовместимы.",
+  "tip_felucca": "Вернитесь к V15, сохранив полную копию Felucca.|Храните отдельно файлы WAV.|После этого установите MASHINA.",
+  "tip_otherfw": "Вернитесь к официальной V15 через раздел ниже.|Подтвердите резервное копирование.|После этого установите MASHINA.",
+  "tip_noloader": "Не отключайте FM1.|Переподключите USB и нажмите «Установить» ещё раз.|Если загрузчик не отвечает, скопируйте отчёт.",
+  "tip_stopped": "Переподключите USB напрямую и повторите нажатие кнопки.|Не отключайте питание в режиме обновления.",
+  "tip_lost": "Переподключите USB и повторите.|Попробуйте другой кабель или порт без хаба. Не выключайте FM1.",
+  "tip_noreturn": "Перезагрузите FM1.|Если экран остаётся чёрным, повторите установку и проверьте режим загрузчика.",
+  "tip_mismatch": "Перезапустите FM1 и проверьте версию в HOME → ABOUT.|Скопируйте отчёт.",
+  "tip_loadfail": "Перезагрузите страницу (Ctrl+F5).|Проверьте соединение и блокировщик рекламы.",
+  "tip_stockNeedBackup": "Если копия уже сохранена, отметьте продолжение прерванного обновления.|Иначе восстановите MASHINA, сохраните копию и повторите возврат.",
+  "tip_stockUnsupported": "Сначала установите совместимую версию MASHINA.|После этого вернитесь на официальную V15 с резервной копией.",
+  "tip_backupfail": "Остановите воспроизведение и повторите резервное копирование.|Закройте редактор и другие MIDI-программы.",
+  "tip_stock": "Скачайте официальную V15 на сайте M-VAVE.|Распакуйте архив.|Выберите FM-1.fwsc (699 956 байт).",
+  "tip_error": "Нажмите «КОПИРОВАТЬ ОТЧЁТ» и приложите журнал к сообщению.",
+  "n085Title": "Перед установкой версии 0.8.5",
+  "n085What": "В 0.8.5 добавлены вариации октав DRUM-X: центральная играет обычно, верхние включают ratchet ×2/×4/×8, нижние — SHORT, GHOST или FLAM.",
+  "n085Risk": "MIDI-ноты вне основной октавы могут воспроизводиться иначе. Проверьте карту нот и сохранённые проекты.",
+  "n085Keep": "Чтобы сохранить прежнее звучание, используйте центральную октаву или карту GM. Перед прошивкой сохраните полную резервную копию.",
+  "n085Confirm": "Ноты вне центральной октавы DRUM-X могут звучать иначе. Резервная копия сохранена? Нажмите OK для установки."
+};
+TEXT.sr = {
+  "intro": "Повежите FM1 са рачунаром преко USB кабла (Chrome или Edge).",
+  "warn": "Не искључујте USB кабл током уписивања фирмвера.",
+  "samples": "Компатибилност: MASHINA не репродукује корисничке Felucca семплове. Сачувајте оригиналне WAV датотеке и комплетну резервну копију пре промене фирмвера.",
+  "dual": "MASHINA v1.0: шест MIDI трака, зоне нота и јачине удара, транспозиција ±36 полустепена, фино штимовање ±50 центи, ATMOS / BRASS / INDUSTRIAL и 32 MIDI макроа. Повежите до два компатибилна Bluetooth MIDI контролера директно са FM1. Оба се памте и поново повезују независно.",
+  "install": "Инсталирај",
+  "firstTitle": "Пре инсталације MASHINA",
+  "firstText": "Инсталација v1.0 преко другог фирмвера или некомпатибилне старије верзије MASHINA аутоматски брише пресете, пројекте и подешавања. Претходно сачувајте оно што желите да задржите. Компатибилне надоградње чувају податке.",
+  "firstStock": "Врати на званични V15",
+  "firstOk": "Оставите FM1 укључен и повезан док се не покрене. Нема додатне иницијализације.",
+  "webLibrary": "Веб библиотека",
+  "checking": "Провера фирмвера на FM1…",
+  "oldstock": "FM1 има старију званичну верзију. Ништа није уписано. Ажурирајте га на V15 испод, па поновите инсталацију. Пронађено: ",
+  "officialConfirm": "На FM1 је званични фирмвер. Ажурирати на званични V15? Ова страница не може да сачува песме са званичног фирмвера.",
+  "otherfw": "FM1 нема званични V15 нити препознатљив JIANT фирмвер. Ништа није уписано. Вратите се на V15. Пронађено: ",
+  "editor": "Веб-едитор MASHINA",
+  "verLabel": "Верзија:",
+  "verOld": "Можете изабрати старију верзију. Новији пројекти можда нису компатибилни са њом; прво их сачувајте.",
+  "latest": "најновија",
+  "manual": "Упутство:",
+  "direct": "Повежите USB кабл директно са рачунаром. Није потребан додатни адаптер.",
+  "brick": "Ако инсталација не успе и FM1 више не може да се покрене, за опоравак може бити потребан Transporter:",
+  "beta": "Пре инсталирања или враћања на старију верзију сачувајте пројекте, корисничке пресете и подешавања.",
+  "back": "Преузмите званични FM1 V15 од M-VAVE и изаберите неизмењену датотеку FM-1.fwsc. Прегледач је проверава локално.",
+  "stockWhere": "На M-VAVE страници преузмите V15 за FM1, распакујте архиву и изаберите FM-1.fwsc (699.956 бајтова). Званични фирмвер се не дистрибуира овде.",
+  "stockTitle": "Повратак на званични V15",
+  "stockFile": "Званични FM-1.fwsc",
+  "stockGo": "Сачувај копију и врати V15",
+  "stockBackup": "Ако желите да задржите MASHINA податке пре повратка на V15, сачувајте комплетну копију у Web Library.",
+  "stockRecovery": "Настави прекинуто ажурирање: већ имам комплетну резервну копију",
+  "stockValid": "Званични V15 је проверен",
+  "stockConfirm": "Да ли је комплетна резервна копија сачувана на рачунару? Наставити повратак на V15? Стари фирмвер не може да отвори пројекте JIANT.",
+  "stockNeedBackup": "Из режима учитавања не може се направити резервна копија. Наставите само ако је већ имате.",
+  "stockUnsupported": "Ова верзија фирмвера не подржава комплетну резервну копију. Прво инсталирајте одговарајућу верзију MASHINA.",
+  "backup": "Чување резервне копије ",
+  "stockError": "Не може се проверити званични фирмвер: ",
+  "nomidi": "Прегледач не подржава Web MIDI. Отворите страницу у Chrome или Edge.",
+  "nomidiIos": "На iPhone и iPad није доступан Web MIDI. Користите рачунар са Chrome или Edge.",
+  "nomidiSafari": "Safari нема Web MIDI. Користите Chrome или Edge.",
+  "nomidiFirefox": "Овај Firefox нема Web MIDI. Користите Chrome/Edge или ажурирајте Firefox.",
+  "loadfail": "Учитавање није успело: ",
+  "start": "Почетак",
+  "verify": "Провера",
+  "loader": "Прелазак у режим ажурирања",
+  "write": "Уписивање",
+  "reboot": "Поновно покретање",
+  "done": "Готово",
+  "stopped": "Прекинуто. Поново прикључите USB и покушајте поново.",
+  "error": "Грешка: ",
+  "denied": "Приступ MIDI (SysEx) порукама није дозвољен. Дозволите MIDI у подешавањима сајта и покушајте поново.",
+  "blocked": "MIDI је блокиран за овај сајт. Кликните на иконицу поред адресе → Подешавања сајта → MIDI уређаји → Дозволи. Освежите страницу.",
+  "notfound": "FM1 није пронађен. Проверите USB кабл за пренос података и затворите друге MIDI програме.",
+  "model": "Повезани уређај није FM1.",
+  "lost": "USB веза је прекинута. Прикључите поново и покушајте.",
+  "noloader": "FM1 у режиму ажурирања није пронађен. Прикључите USB поново, без искључивања напајања.",
+  "noreturn": "FM1 се није поново покренуо. Искључите и укључите напајање.",
+  "mismatch": "Уписивање је завршено, али FM1 пријављује другу верзију: ",
+  "badpkg": "Инсталациона датотека је оштећена. Освежите страницу.",
+  "leave": "Уписивање је у току. Не затварајте страницу.",
+  "license": "GPL-3.0, без гаранције. Изворни код:",
+  "newstock": "Пронађен је званични фирмвер новији од V15. Ништа није уписано. Прво се вратите на V15. Пронађено: ",
+  "skiff": "Пронађен је Skiff. Ништа није уписано. Прво се вратите на званични V15. Пронађено: ",
+  "felucca": "Пронађена је Felucca. Ништа није уписано. Сачувајте резервну копију и прво се вратите на V15. Пронађено: ",
+  "resuming": "FM1 је у режиму ажурирања. Уписивање се наставља. ",
+  "stockAgainConfirm": "На FM1 је већ званични V15. Поново га уписати?",
+  "backupFailConfirm": "Чување резервне копије није успело. OK — настави БЕЗ копије (подаци се губе). Откажи — заустави. Грешка: ",
+  "nobackupConfirm": "Овај фирмвер не може да направи пуну копију. OK — врати V15 БЕЗ копије (подаци се губе). Откажи — заустави. Фирмвер: ",
+  "backupfail": "Чување резервне копије није успело; ништа није уписано: ",
+  "bktimeout": "FM1 је престао да одговара. ",
+  "saved": "Резервна копија је сачувана у Преузимањима: ",
+  "stockZip": "То је архива, а не датотека фирмвера. Распакујте и изаберите FM-1.fwsc. Изабрано: ",
+  "stockCustom": "То је датотека прилагођеног фирмвера, не званични V15. Изаберите M-VAVE FM-1.fwsc. Изабрано: ",
+  "stockOtherVer": "То је друга званична верзија. Потребан је тачно V15. Изабрано: ",
+  "stockNotV15": "То није оригинална FM-1.fwsc датотека за V15 (699.956 бајтова). Изабрано: ",
+  "stockModified": "Величина одговара V15, али садржај је измењен или оштећен. Преузмите поново.",
+  "midifail": "Покретање MIDI везе није успело. ",
+  "busy": "FM1 је повезан, али други програм користи MIDI порт: ",
+  "noanswer": "MIDI порт FM1 је пронађен, али не одговара: ",
+  "noupdate": "FM1 није започео ажурирање. Ништа није уписано. Пронађено: ",
+  "tipTitle": "Шта урадити",
+  "reportTitle": "Дневник и извештај.",
+  "reportWhy": "Ако нешто не ради, притисните КОПИРАЈ ИЗВЕШТАЈ и приложите дневник на GitHub страници MASHINA.",
+  "copyReport": "КОПИРАЈ ИЗВЕШТАЈ",
+  "copied": "Копирано. Налепите у поруку.",
+  "copyFail": "Копирање није успело. Означите текст испод и копирајте га.",
+  "editionSample": "SAMPLE: репродукција семплова уместо ADD. Учитајте их преко едитора. Сачувајте пројекте пре промене варијанте.",
+  "editionAdd": "ADD: адитивна синтеза без SAMPLE. Сачувајте пројекте пре промене варијанте.",
+  "editionStandard": "Изаберите варијанту која вам одговара. Пре промене верзије сачувајте резервну копију.",
+  "chStable": "Стабилни инсталатер.",
+  "chPreview": "Пробна верзија из гране main.",
+  "toPreview": "Пробни инсталатер",
+  "toStable": "Стабилни инсталатер",
+  "bootCheck": "Да ли је у режиму учитавања (WL80UBOOT)?",
+  "bootFound": "FM1 је у режиму учитавања WL80UBOOT; фирмвер се не покреће. Поново га повежите исправним USB каблом и покушајте. За опоравак може бити потребан FM-1 Transporter.",
+  "bootNone": "FM1 у режиму учитавања није пронађен.",
+  "editorOpen": "MASHINA едитор у другој картици је искључен ради инсталације.",
+  "tip_nomidi": "Користите Chrome или Edge.|На Android уређају USB-C OTG може радити, али је рачунар поузданији.|Дозволите MIDI приступ овом сајту.",
+  "tip_nomidiIos": "Користите Windows, macOS, Linux или Chromebook са Chrome/Edge.|Емулатор и упутство раде на телефону, али за инсталирање је потребан USB MIDI.",
+  "tip_denied": "Кликните на икону поред адресе → Подешавања сајта → MIDI уређаји → Дозволи.|Освежите страницу и поновите инсталацију.",
+  "tip_midifail": "Затворите DAW, M-VAVE апликацију и друге MIDI програме.|Поново прикључите FM1 и освежите страницу.|По потреби рестартујте прегледач.",
+  "tip_busy": "Затворите DAW, MIDI-OX и друге картице с едитором.|Други програм можда држи MIDI порт.|Прикључите уређај поново.",
+  "tip_notfound": "Укључите FM1.|Проверите да ли USB кабл преноси податке.|Повежите директно, без хаба.|Затворите друге MIDI програме.",
+  "tip_noanswer": "Искључите и укључите FM1, па поново прикључите USB.|Затворите друге MIDI програме.|Ако имате старији званични фирмвер, прво инсталирајте V15.",
+  "tip_noupdate": "Зауставите свирање и поново покрените FM1.|Повежите USB директно.|Ако се понови, користите званични M-VAVE алат.",
+  "tip_model": "Искључите остале USB MIDI уређаје и оставите само FM1.",
+  "tip_oldstock": "Отворите повратак на V15, изаберите FM-1.fwsc и потврдите.|После завршетка опет притисните Инсталирај.",
+  "tip_newstock": "Вратите се на V15 помоћу одељка испод.|Затим притисните Инсталирај.|Ако не успе, копирајте извештај.",
+  "tip_skiff": "Вратите се на V15 и сачувајте Skiff пројекте.|Затим инсталирајте MASHINA.|Skiff пројекти можда нису компатибилни.",
+  "tip_felucca": "Вратите се на V15 и сачувајте потпуну Felucca копију.|Одвојено сачувајте WAV датотеке.|Затим инсталирајте MASHINA.",
+  "tip_otherfw": "Вратите се на званични V15 преко одељка испод.|Сачувајте податке пре брисања.|Затим инсталирајте MASHINA.",
+  "tip_noloader": "Не искључујте FM1.|Прикључите USB поново и притисните Инсталирај.|Копирајте извештај ако се проблем понови.",
+  "tip_stopped": "Прикључите USB директно и поновите поступак.|Не искључујте напајање у режиму ажурирања.",
+  "tip_lost": "Прикључите USB поново.|Покушајте други кабл или порт без хаба. Не искључујте FM1.",
+  "tip_noreturn": "Поново покрените FM1.|Ако екран остане црн, поновите инсталацију и проверите режим учитавања.",
+  "tip_mismatch": "Поново покрените FM1 и проверите верзију у HOME → ABOUT.|Копирајте извештај.",
+  "tip_loadfail": "Освежите страницу (Ctrl+F5).|Проверите мрежу и блокатор рекламе.",
+  "tip_stockNeedBackup": "Ако сте копију већ сачували, означите наставак прекинутог ажурирања.|У супротном прво сачувајте копију.",
+  "tip_stockUnsupported": "Прво инсталирајте компатибилну верзију MASHINA.|Затим поновите повратак на V15 уз резервну копију.",
+  "tip_backupfail": "Зауставите репродукцију и поновите чување.|Затворите едитор и MIDI програме.",
+  "tip_stock": "Преузмите званични V15 са M-VAVE сајта.|Распакујте архиву.|Изаберите FM-1.fwsc (699.956 бајтова).",
+  "tip_error": "Притисните КОПИРАЈ ИЗВЕШТАЈ и приложите дневник поруци.",
+  "n085Title": "Пре инсталирања верзије 0.8.5",
+  "n085What": "У 0.8.5 DRUM-X добија варијације по октавама: средња звучи уобичајено, више користе ratchet ×2/×4/×8, а ниже SHORT, GHOST или FLAM.",
+  "n085Risk": "MIDI ноте изван главне октаве могу звучати другачије. Проверите мапу нота и сачуване пројекте.",
+  "n085Keep": "За стари звук користите средњу октаву или GM мапу. Сачувајте резервну копију пре инсталирања.",
+  "n085Confirm": "Ноте DRUM-X изван средње октаве могу звучати другачије. Да ли сте сачували резервну копију? OK наставља."
+};
+TEXT.hi = {
+  "intro": "FM1 को USB से कंप्यूटर में जोड़ें (Chrome या Edge का उपयोग करें)।",
+  "warn": "फ़र्मवेयर लिखे जाने के दौरान USB केबल न निकालें।",
+  "samples": "अनुकूलता: MASHINA Felucca के उपयोगकर्ता सैंपल नहीं चलाता। फ़र्मवेयर बदलने से पहले मूल WAV फ़ाइलें और पूरा बैकअप सुरक्षित रखें।",
+  "dual": "MASHINA v1.0: छह स्वतंत्र MIDI ट्रैक, नोट/वेलोसिटी ज़ोन, ±36 सेमीटोन ट्रांसपोज़, ±50 सेंट फाइन ट्यूनिंग, ATMOS / BRASS / INDUSTRIAL और 32 MIDI मैक्रो। FM1 से सीधे दो तक संगत Bluetooth MIDI कंट्रोलर जोड़ें। दोनों याद रहते हैं और स्वतंत्र रूप से फिर जुड़ते हैं।",
+  "install": "इंस्टॉल करें",
+  "firstTitle": "MASHINA इंस्टॉल करने से पहले",
+  "firstText": "दूसरे फ़र्मवेयर या असंगत पुराने MASHINA से v1.0 इंस्टॉल करने पर प्रीसेट, प्रोजेक्ट और सेटिंग अपने आप मिटते हैं। ज़रूरी डेटा पहले सहेजें। संगत MASHINA अपडेट डेटा रखते हैं।",
+  "firstStock": "आधिकारिक V15 पर लौटें",
+  "firstOk": "FM1 चालू होने तक पावर और USB जुड़े रखें। अलग से प्रारंभ करने की ज़रूरत नहीं है।",
+  "webLibrary": "वेब लाइब्रेरी",
+  "checking": "FM1 फ़र्मवेयर जाँचा जा रहा है…",
+  "oldstock": "इस FM1 में पुराना आधिकारिक फ़र्मवेयर है। कुछ नहीं लिखा गया। पहले नीचे से V15 पर अपडेट करें और फिर इंस्टॉल करें। मिला: ",
+  "officialConfirm": "इस FM1 में आधिकारिक फ़र्मवेयर है। आधिकारिक V15 इंस्टॉल करें? इस पेज से आधिकारिक फ़र्मवेयर के गाने बैकअप नहीं हो सकते।",
+  "otherfw": "FM1 पर आधिकारिक V15 या पहचाना गया JIANT-संगत फ़र्मवेयर नहीं है। कुछ नहीं लिखा गया। पहले V15 पर लौटें। मिला: ",
+  "editor": "MASHINA वेब एडिटर",
+  "verLabel": "संस्करण:",
+  "verOld": "आप पुराना संस्करण भी चुन सकते हैं। नए संस्करण में सहेजे प्रोजेक्ट पुराने में न खुलें, इसलिए पहले बैकअप लें।",
+  "latest": "नवीनतम",
+  "manual": "मार्गदर्शिका:",
+  "direct": "USB केबल को सीधे कंप्यूटर से जोड़ें। अतिरिक्त एडाप्टर की आवश्यकता नहीं है।",
+  "brick": "अगर इंस्टॉलेशन विफल हो जाए और FM1 चालू न हो, तो रिकवरी के लिए Transporter की ज़रूरत हो सकती है:",
+  "beta": "इंस्टॉल या पुराने संस्करण पर लौटने से पहले प्रोजेक्ट, उपयोगकर्ता प्रीसेट और सेटिंग का बैकअप लें।",
+  "back": "M-VAVE से आधिकारिक FM1 V15 डाउनलोड करें और बिना बदली हुई FM-1.fwsc फ़ाइल चुनें। ब्राउज़र इसे स्थानीय रूप से जाँचता है।",
+  "stockWhere": "M-VAVE की डाउनलोड साइट पर FM1 का V15 डाउनलोड कर ज़िप खोलें और FM-1.fwsc (699,956 बाइट) चुनें। आधिकारिक फ़र्मवेयर M-VAVE का है, इसे यहाँ से वितरित नहीं किया जाता।",
+  "stockTitle": "आधिकारिक V15 पर वापस जाएँ",
+  "stockFile": "आधिकारिक FM-1.fwsc",
+  "stockGo": "बैकअप लें और V15 पर लौटें",
+  "stockBackup": "V15 पर लौटने से पहले MASHINA डेटा रखना चाहें तो Web Library में पूरा बैकअप सहेजें।",
+  "stockRecovery": "रुका हुआ अपडेट जारी रखें: पूरा बैकअप पहले से इस कंप्यूटर में है",
+  "stockValid": "आधिकारिक V15 सत्यापित",
+  "stockConfirm": "क्या पूरा बैकअप कंप्यूटर में सुरक्षित है? आधिकारिक V15 पर लौटें? V15, JIANT प्रोजेक्ट नहीं खोल पाएगा।",
+  "stockNeedBackup": "अपडेट लोडर से बैकअप नहीं लिया जा सकता। केवल पहले से बैकअप होने पर जारी रखें।",
+  "stockUnsupported": "इस फ़र्मवेयर में पूर्ण बैकअप सुविधा नहीं है। पहले संगत MASHINA संस्करण इंस्टॉल करें।",
+  "backup": "पूरा बैकअप सहेजा जा रहा है ",
+  "stockError": "आधिकारिक फ़र्मवेयर जाँचा नहीं जा सका: ",
+  "nomidi": "इस ब्राउज़र में Web MIDI नहीं है। Chrome या Edge में खोलें।",
+  "nomidiIos": "iPhone और iPad पर Web MIDI उपलब्ध नहीं है। Chrome या Edge वाले कंप्यूटर का उपयोग करें।",
+  "nomidiSafari": "Safari में Web MIDI नहीं है। Chrome या Edge का उपयोग करें।",
+  "nomidiFirefox": "इस Firefox में Web MIDI उपलब्ध नहीं है। Chrome/Edge का उपयोग करें या Firefox अपडेट करें।",
+  "loadfail": "लोड नहीं हो सका: ",
+  "start": "शुरू हो रहा है",
+  "verify": "सत्यापन",
+  "loader": "अपडेट मोड में जा रहा है",
+  "write": "लिखा जा रहा है",
+  "reboot": "पुनः चालू हो रहा है",
+  "done": "पूरा हुआ",
+  "stopped": "रुक गया। USB दोबारा जोड़ें और इंस्टॉल फिर दबाएँ।",
+  "error": "त्रुटि: ",
+  "denied": "MIDI (SysEx) अनुमति नहीं मिली। साइट सेटिंग में MIDI की अनुमति दें और फिर प्रयास करें।",
+  "blocked": "इस साइट के लिए MIDI बंद है। पता बार के बाएँ आइकन → साइट सेटिंग → MIDI डिवाइस → अनुमति दें। फिर पेज रीलोड करें।",
+  "notfound": "FM1 नहीं मिला। डेटा वाला USB केबल जाँचें और अन्य MIDI ऐप बंद करें।",
+  "model": "जुड़ा उपकरण FM1 नहीं है।",
+  "lost": "USB कनेक्शन टूट गया। दोबारा जोड़ें और फिर प्रयास करें।",
+  "noloader": "अपडेट मोड वाला FM1 नहीं मिला। USB दोबारा जोड़ें, बिजली बंद न करें, और फिर इंस्टॉल करें।",
+  "noreturn": "FM1 दोबारा शुरू नहीं हुआ। बिजली बंद करके चालू करें।",
+  "mismatch": "लिखना पूरा हुआ, लेकिन FM1 दूसरा संस्करण बता रहा है: ",
+  "badpkg": "इंस्टॉलेशन फ़ाइल खराब है। पेज रीलोड करें।",
+  "leave": "फ़र्मवेयर लिखा जा रहा है। पेज बंद न करें।",
+  "license": "GPL-3.0, बिना वारंटी। स्रोत:",
+  "newstock": "आधिकारिक V15 से नया फ़र्मवेयर मिला। कुछ नहीं लिखा गया। पहले V15 पर लौटें। मिला: ",
+  "skiff": "Skiff मिला। कुछ नहीं लिखा गया। पहले आधिकारिक V15 पर लौटें। मिला: ",
+  "felucca": "Felucca मिली। कुछ नहीं लिखा गया। बैकअप लेकर पहले आधिकारिक V15 पर लौटें। मिला: ",
+  "resuming": "FM1 अपडेट मोड में है। लिखना जारी है। ",
+  "stockAgainConfirm": "FM1 पर आधिकारिक V15 पहले से है। V15 फिर लिखें?",
+  "backupFailConfirm": "बैकअप पूरा नहीं हुआ। OK — बिना बैकअप V15 पर जाएँ (FM1 का डेटा मिटेगा)। Cancel — रुकें। त्रुटि: ",
+  "nobackupConfirm": "इस फ़र्मवेयर से पूरा बैकअप नहीं बन सकता। OK — बिना बैकअप V15 पर लौटें (डेटा मिटेगा)। Cancel — रुकें। फ़र्मवेयर: ",
+  "backupfail": "बैकअप विफल हुआ; कुछ नहीं लिखा गया: ",
+  "bktimeout": "FM1 ने जवाब देना बंद कर दिया। ",
+  "saved": "बैकअप डाउनलोड फ़ोल्डर में सहेजा गया: ",
+  "stockZip": "यह ज़िप फ़ाइल है, फ़र्मवेयर नहीं। इसे खोलकर FM-1.fwsc चुनें। चुना गया: ",
+  "stockCustom": "यह कस्टम फ़र्मवेयर है, आधिकारिक V15 नहीं। M-VAVE की FM-1.fwsc चुनें। चुना गया: ",
+  "stockOtherVer": "यह दूसरा आधिकारिक संस्करण है। यहाँ ठीक V15 चाहिए। चुना गया: ",
+  "stockNotV15": "यह मूल V15 की FM-1.fwsc नहीं है (699,956 बाइट)। चुना गया: ",
+  "stockModified": "आकार V15 जितना है पर सामग्री बदली या खराब है। फिर से डाउनलोड करें।",
+  "midifail": "MIDI शुरू नहीं हो सका। ",
+  "busy": "FM1 जुड़ा है, लेकिन दूसरा प्रोग्राम उसका MIDI पोर्ट उपयोग कर रहा है: ",
+  "noanswer": "FM1 का MIDI पोर्ट मिला, लेकिन जवाब नहीं मिला: ",
+  "noupdate": "FM1 ने अपडेट शुरू नहीं किया। कुछ नहीं लिखा गया। मिला: ",
+  "tipTitle": "क्या करें",
+  "reportTitle": "लॉग और रिपोर्ट।",
+  "reportWhy": "अगर समस्या हो, तो रिपोर्ट कॉपी करें और MASHINA GitHub पर समस्या के साथ लॉग जोड़ें।",
+  "copyReport": "रिपोर्ट कॉपी करें",
+  "copied": "कॉपी हो गया। संदेश में चिपकाएँ।",
+  "copyFail": "कॉपी नहीं हुआ। नीचे का पाठ चुनकर कॉपी करें।",
+  "editionSample": "SAMPLE: ADD की जगह सैंपल प्लेबैक। वेब एडिटर से सैंपल लोड करें। संस्करण बदलने से पहले प्रोजेक्ट सहेजें।",
+  "editionAdd": "ADD: SAMPLE के बिना ऐडिटिव सिंथेसिस। संस्करण बदलने से पहले प्रोजेक्ट बैकअप लें।",
+  "editionStandard": "उपयुक्त संस्करण चुनें। बदलने से पहले प्रोजेक्ट का बैकअप लें।",
+  "chStable": "स्थिर इंस्टॉलर।",
+  "chPreview": "main शाखा का परीक्षण संस्करण।",
+  "toPreview": "परीक्षण इंस्टॉलर",
+  "toStable": "स्थिर इंस्टॉलर",
+  "bootCheck": "क्या बूट मोड (WL80UBOOT) में है?",
+  "bootFound": "FM1 बूट मोड WL80UBOOT में है और फ़र्मवेयर चालू नहीं हो रहा। अच्छे USB केबल से दोबारा जोड़ें और कोशिश करें। रिकवरी के लिए FM-1 Transporter लग सकता है।",
+  "bootNone": "बूट मोड वाला FM1 नहीं मिला।",
+  "editorOpen": "दूसरे टैब में खुला MASHINA एडिटर इंस्टॉलेशन के लिए डिस्कनेक्ट किया गया।",
+  "tip_nomidi": "Chrome या Edge का उपयोग करें।|Android पर USB-C OTG से चल सकता है, लेकिन कंप्यूटर सुरक्षित है।|इस साइट के लिए MIDI अनुमति दें।",
+  "tip_nomidiIos": "Chrome/Edge वाले Windows, macOS, Linux या Chromebook का उपयोग करें।|एमुलेटर और मार्गदर्शिका फ़ोन पर चल सकते हैं, लेकिन इंस्टॉलर को USB MIDI चाहिए।",
+  "tip_denied": "पता बार के बाएँ आइकन → साइट सेटिंग → MIDI डिवाइस → अनुमति दें।|पेज रीलोड कर इंस्टॉल फिर दबाएँ।",
+  "tip_midifail": "DAW, M-VAVE ऐप और अन्य MIDI प्रोग्राम बंद करें।|FM1 फिर जोड़ें और पेज रीलोड करें।|ज़रूरत हो तो ब्राउज़र दोबारा शुरू करें।",
+  "tip_busy": "DAW, MIDI-OX और एडिटर के अन्य टैब बंद करें।|दूसरा प्रोग्राम MIDI पोर्ट उपयोग कर सकता है।|FM1 फिर जोड़ें।",
+  "tip_notfound": "FM1 चालू करें।|डेटा वाला USB केबल उपयोग करें।|हब के बिना सीधे कंप्यूटर से जोड़ें।|अन्य MIDI ऐप बंद करें।",
+  "tip_noanswer": "FM1 को बंद-चालू कर USB फिर जोड़ें।|दूसरे MIDI ऐप बंद करें।|पुराने आधिकारिक फ़र्मवेयर से V15 पर अपडेट करें।",
+  "tip_noupdate": "प्लेबैक रोककर FM1 दोबारा शुरू करें।|USB सीधे कंप्यूटर से जोड़ें।|समस्या रहे तो M-VAVE का आधिकारिक अपडेट टूल उपयोग करें।",
+  "tip_model": "अन्य USB MIDI उपकरण निकालें और केवल FM1 रखें।",
+  "tip_oldstock": "नीचे आधिकारिक V15 पर लौटें विकल्प खोलें और FM-1.fwsc चुनें।|पूरा होने पर इंस्टॉल फिर दबाएँ।",
+  "tip_newstock": "नीचे दिए विकल्प से V15 पर लौटें।|फिर इंस्टॉल दबाएँ।|समस्या हो तो रिपोर्ट कॉपी करें।",
+  "tip_skiff": "Skiff प्रोजेक्ट बैकअप लेकर V15 पर लौटें।|फिर MASHINA इंस्टॉल करें।|Skiff प्रोजेक्ट संगत न भी हों।",
+  "tip_felucca": "Felucca का पूरा बैकअप लेकर V15 पर लौटें।|WAV फ़ाइलें अलग सहेजें।|फिर MASHINA इंस्टॉल करें।",
+  "tip_otherfw": "नीचे दिए विकल्प से आधिकारिक V15 पर लौटें।|पहले अपना डेटा बचाएँ।|फिर MASHINA इंस्टॉल करें।",
+  "tip_noloader": "FM1 की बिजली बंद न करें।|USB फिर जोड़ें और इंस्टॉल दबाएँ।|समस्या जारी रहे तो रिपोर्ट कॉपी करें।",
+  "tip_stopped": "USB सीधे जोड़कर फिर कोशिश करें।|अपडेट मोड में बिजली बंद न करें।",
+  "tip_lost": "USB फिर जोड़ें।|दूसरा केबल या पोर्ट चुनें; हब से बचें। FM1 बंद न करें।",
+  "tip_noreturn": "FM1 को दोबारा शुरू करें।|स्क्रीन काली रहे तो इंस्टॉल फिर चलाएँ और बूट मोड जाँचें।",
+  "tip_mismatch": "FM1 दोबारा शुरू कर HOME → ABOUT में संस्करण देखें।|रिपोर्ट कॉपी करें।",
+  "tip_loadfail": "पेज रीलोड करें (Ctrl+F5)।|इंटरनेट और ऐड-ब्लॉकर जाँचें।",
+  "tip_stockNeedBackup": "बैकअप पहले से है तो रुका अपडेट जारी रखें चुनें।|नहीं तो पहले डेटा सुरक्षित करें।",
+  "tip_stockUnsupported": "पहले संगत MASHINA संस्करण इंस्टॉल करें।|फिर बैकअप लेकर आधिकारिक V15 पर लौटें।",
+  "tip_backupfail": "प्लेबैक रोकें और बैकअप फिर लें।|एडिटर व अन्य MIDI प्रोग्राम बंद करें।",
+  "tip_stock": "M-VAVE की साइट से आधिकारिक V15 डाउनलोड करें।|ज़िप खोलें।|FM-1.fwsc (699,956 बाइट) चुनें।",
+  "tip_error": "रिपोर्ट कॉपी करें और लॉग के साथ समस्या बताएँ।",
+  "n085Title": "संस्करण 0.8.5 इंस्टॉल करने से पहले",
+  "n085What": "0.8.5 में DRUM-X के ऑक्टेव वेरिएशन हैं: बीच वाला सामान्य, ऊपरी में ratchet ×2/×4/×8 और नीचे SHORT, GHOST या FLAM।",
+  "n085Risk": "मुख्य ऑक्टेव के बाहर MIDI नोट अलग सुनाई दे सकते हैं। नोट मैप और प्रोजेक्ट जाँचें।",
+  "n085Keep": "पहले जैसी ध्वनि के लिए मुख्य ऑक्टेव या GM मैप उपयोग करें। इंस्टॉल से पहले पूरा बैकअप लें।",
+  "n085Confirm": "DRUM-X के मुख्य ऑक्टेव से बाहर के नोट अलग सुनाई दे सकते हैं। बैकअप लिया है? OK से इंस्टॉल जारी होगा।"
+};
+/* the tips that share another's */
+for (const L of Object.values(TEXT)) {
+  L.tip_nomidiSafari = L.tip_nomidiFirefox = L.tip_nomidi;
+  L.tip_blocked = L.tip_denied;
+  L.tip_newstock = L.tip_newstock || L.tip_oldstock;
+  L.tip_bktimeout = L.tip_backupfail;
+  L.tip_badpkg = L.tip_loadfail;
+  L.tip_stockError = L.tip_stockZip = L.tip_stockNotV15 = L.tip_stockOtherVer = L.tip_stockCustom = L.tip_stockModified = L.tip_stock;
+}
+const LANGS = ["en", "es", "ja", "ru", "sr", "hi"];
+// A bare installer URL always opens in English; explicit ?lang= wins.
+let lang = "en";
+/* Shared translation and status state for all six installer languages.
+ * These must be initialized before applyLang() runs: without t(), the
+ * installer silently displays empty labels and cannot be used safely. */
+const t = (key) => TEXT[lang]?.[key] ?? TEXT.en[key] ?? key;
+let lastKey = null, lastArg = "", tipKey = null;
+try {
+  const requested = new URLSearchParams(location.search).get("lang");
+  if (LANGS.includes(requested)) lang = requested;
+} catch (_) {}
+
+function applyLang() {
+  document.documentElement.lang = lang === "sr" ? "sr-Cyrl" : lang;
+  const current = new URL(location.href);
+  current.searchParams.set("lang", lang);
+  history.replaceState(null, "", current.pathname + current.search + current.hash);
+  for (const link of document.querySelectorAll('a[href]')) {
+    const next = new URL(link.href, location.href);
+    if (next.origin === location.origin && next.pathname.startsWith("/mashina-fm1-fw/")) {
+      next.searchParams.set("lang", lang);
+      link.href = next.href;
+    }
+  }
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll("#lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  if (lastKey) $("status").textContent = t(lastKey) + lastArg;
+  if (tipKey) showTip(tipKey);
+  showChannel();
+}
+const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; };
+const say = (txt) => { lastKey = null; $("status").textContent = txt; };
+const log = (s) => { $("log").textContent += `${new Date().toISOString().slice(11, 19)} ${s}\n`; };
+/* the troubleshooting box of a code (tip_<code>): its steps */
+function showTip(code) {
+  tipKey = code;
+  const steps = code ? (TEXT[lang]["tip_" + code] ?? TEXT.en["tip_" + code] ?? t("tip_error")) : "";
+  $("tip").hidden = !steps;
+  $("tiptext").textContent = "";
+  for (const s of String(steps).split("|").filter(Boolean)) { const li = document.createElement("li"); li.textContent = s; $("tiptext").appendChild(li); }
+}
+let image = null;
+const meta = /*META*/;
+const env = envOf(navigator);
+const state = { flow: "", step: "", fw: null };
+let lastError = null, lastUp = null, permission = "";
+log(`page ${location.href}`);
+log(`installer ${meta.version} ${meta.product} | build ${meta.source_commit || "unknown"} | binary ${meta.release_hash || "unknown"} | ${env.browser} ${env.os} | webmidi ${env.webmidi ? "yes" : "NO"}`);
+
+/* Release channel: current MASHINA package metadata supplied by the site builder. */
+const preview = meta.channel ? meta.channel === "preview" : /-preview$/.test(meta.version);
+function showChannel() {
+  const p = $("channel"); p.textContent = t(preview ? "chPreview" : "chStable") + " ";
+  const a = document.createElement("a");
+  a.href = preview ? "../../../webapp/installer/" : "../../preview/webapp/installer/";
+  a.textContent = t(preview ? "toStable" : "toPreview");
+  p.appendChild(a);
+}
+document.querySelectorAll("#lang button").forEach((b) => b.addEventListener("click", () => { lang = b.dataset.lang; applyLang(); fillVersions(); }));
+applyLang();
+
+/* (0.9.11) the JIANT editor in another tab of this browser talks to the FM-1 too and reconnects by itself when the
+ * device comes back (the update loader is a "JIANT" port): while writing, the installer asks it to let go */
+let bc = null, editorTabs = 0, busyBeat = null;
+try {
+  bc = new BroadcastChannel("jiant-midi");
+  bc.onmessage = (e) => { const m = e.data || {}; if (m.type === "editor") { editorTabs++; state.editorTabs = `${editorTabs} (${m.connected ? "connected" : "idle"})`; log(`editor tab: ${m.connected ? "connected" : "idle"}`); } };
+  bc.postMessage({ type: "who" });
+} catch (_) {}
+const tellEditors = (busy) => {
+  if (!bc) return;
+  try { bc.postMessage({ type: "installer", busy }); } catch (_) {}
+  clearInterval(busyBeat);
+  if (busy) busyBeat = setInterval(() => { try { bc.postMessage({ type: "installer", busy: true }); } catch (_) {} }, 20000);
+};
+
+let writing = false, stock = null, stockFileEpoch = 0;
+const lockInstaller = (on) => { writing = on; tellEditors(on); $("ver").disabled = on; $("go").disabled = on || !image; $("stock-go").disabled = on || !stock; $("stock-file").disabled = on; $("stock-recovery").disabled = on; };
+window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
+
+/* (0.6.46) the version to install: the current one or one of the last few (make_site.py PREV_DIR) */
+const versions = meta.versions && meta.versions.length ? meta.versions : [{ version: meta.version, pkg: meta.pkg }];
+/* (0.9.9-beta1) each version's own package identity (the 0.6 line is FM-1_900, later ones FM-1_910): the device must
+ * report it after the install */
+const productOfVersion = (v) => v.product || meta.product;
+let product = meta.product;
+let loadEpoch = 0;
+const versionLabel = (v) => v.edition === "SAMPLE" ? v.version.replace(/-preview$/, "") : v.version;
+function fillVersions() {
+  const sel = $("ver"), at = sel.selectedIndex;
+  sel.textContent = "";
+  versions.forEach((v, i) => { const o = document.createElement("option"); o.value = i;
+    o.textContent = `${v.edition ? v.edition + " · " : ""}${versionLabel(v)}${v.status === "beta" ? " · BETA" : ""}${i ? "" : " (" + t("latest") + ")"}`; sel.appendChild(o); });
+  sel.selectedIndex = at > 0 ? at : 0;
+  showEdition();
+}
+function showEdition() {
+  const v = versions[+$("ver").value] || versions[0];
+  $("edition-info").textContent = t(v.edition === "SAMPLE" ? "editionSample" : v.edition === "ADDITIVE" ? "editionAdd" : "editionStandard");
+}
+async function loadVersion(i) {
+  const v = versions[i] || versions[0], epoch = ++loadEpoch;
+  image = null; $("go").disabled = true;
+  for (let k = 0; k < 3; k++) {                 // (0.9.11) a dropped download is tried again
+    try {
+      const r = await fetch(v.pkg, { cache: "no-store" });
+      if (!r.ok) throw new Error(`${v.pkg}: HTTP ${r.status}`);
+      const pkg = new Uint8Array(await r.arrayBuffer());
+      if (epoch !== loadEpoch) return;
+      if (productOf(pkg) !== productOfVersion(v)) { sayK("badpkg"); showTip("badpkg"); log(`package ${v.pkg}: ${productOf(pkg)}`); return; }
+      image = logicalImage(pkg); product = productOfVersion(v);
+      say(`MASHINA ${versionLabel(v)}`); showTip(null);
+      $("go").disabled = writing;
+      return;
+    } catch (e) {
+      if (epoch !== loadEpoch) return;
+      log(`load ${v.pkg}: ${e.message}`);
+      if (k === 2) { sayK("loadfail", e.message); showTip("loadfail"); lastError = e; }
+      else await sleep(800 * (k + 1));
+    }
+  }
+}
+/* (0.8.5) a release's notice before it is written: 0.8.5 (the DRUM-X octaves change how some drum notes sound), on
+ * the installer when the selected version is 0.8.5; not shown on the homepage. */
+function releaseNotice(version) {
+  return /^v?0\.8\.5(?![0-9])/.test(String(version)) ? "n085" : "";
+}
+const noticeOf = () => releaseNotice((versions[+$("ver").value] || versions[0]).version);
+const showNotice = () => { $("notice").hidden = !noticeOf(); };
+fillVersions();
+showNotice();
+$("ver").addEventListener("change", () => { showNotice(); showEdition(); if (!writing) loadVersion(+$("ver").value); });
+(async () => {
+  try { permission = (await navigator.permissions.query({ name: "midi", sysex: true })).state; } catch (_) {}
+  if (!env.webmidi) { const k = nomidiCode(env); sayK(k); showTip(k); log(`no WebMIDI: ${k}`); return; }
+  if (permission) log(`midi permission: ${permission}`);
+  await loadVersion(0);
+})();
+$("first-stock").addEventListener("click", () => { $("stock").open = true; $("stock").scrollIntoView({ behavior: "smooth" }); });
+
+/* ------------------------------------------------------------- the report --- */
+function report() {
+  return makeReport({ env, page: location.href, installer: `${(versions[+$("ver").value] || versions[0]).version} (${product})${preview ? " preview" : ""}`,
+    state, scan: lastUp ? lastUp.lastScan : null, permission, error: lastError, log: $("log").textContent });
+}
+$("copy-report").addEventListener("click", async () => {
+  const text = report();
+  try { await navigator.clipboard.writeText(text); $("copy-state").textContent = t("copied"); $("report-box").hidden = true; }
+  catch (_) { $("report-box").hidden = false; $("report-box").value = text; $("report-box").select(); $("copy-state").textContent = t("copyFail"); }
+});
+/* the chip's boot mode (WL80UBOOT, USB 4C4A:...): not a MIDI device, WebMIDI never sees it; WebUSB can (Chrome) */
+if (navigator.usb) {
+  $("boot-check").hidden = false;
+  $("boot-check").addEventListener("click", async () => {
+    try {
+      const d = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x4C4A }] });
+      log(`usb: ${d.productName || "?"} ${d.vendorId.toString(16)}:${d.productId.toString(16)}`);
+      state.usb = `${d.productName} ${d.vendorId.toString(16)}:${d.productId.toString(16)}`;
+      sayK("bootFound"); showTip("noloader");
+    } catch (e) { log(`usb: ${e.name}`); sayK("bootNone"); }
+  });
+}
+
+/* ------------------------------------------------------------- the flows --- */
+function showError(e) {
+  lastError = e;
+  const code = e && e.code && TEXT.en[e.code] ? e.code : /timed out/i.test(e && e.message) ? "bktimeout" : "error";
+  sayK(code, code === "error" || code === "bktimeout" ? (e && e.message) || String(e) : e.detail || "");
+  showTip(code === "error" ? "error" : code);
+  log(`error ${code}: ${e && e.message}`);
+  if (e && e.stack && code === "error") log(String(e.stack).split("\n").slice(0, 4).join(" | "));
+}
+const total = 74 + 1167;
+const ui = {
+  say: (k, a = "") => { sayK(k, a); if (k !== "backup") log(`${k} ${a}`); },
+  step: (k, a) => {
+    state.step = `${k}${a != null ? " " + a : ""}`;
+    if (k !== "verify" && k !== "write") log(`${k} ${a ?? ""}`);
+    if (k === "start") sayK("start");
+    if (k === "verify") { sayK("verify"); $("bar").value = (a / total) * 100; }
+    if (k === "loader") sayK("loader");
+    if (k === "write") { sayK("write"); $("bar").value = ((74 + a) / total) * 100; }
+    if (k === "reboot") sayK("reboot");
+    if (k === "done") { $("bar").value = 100; sayK("done"); }
+  },
+  confirm: (k, a = "") => confirm(t(k) + a),
+  save: (archive, fw) => { const name = saveArchive(archive, fw); log(`backup saved: ${name}`); sayK("saved", name); },
+  openStock: () => { $("stock").open = true; },
+};
+/* one MIDIAccess per press (refused / blocked / no WebMIDI: their messages); every port listed in the log */
+async function begin() {
+  lastError = null; showTip(null); state.step = ""; state.fw = null; state.backupError = "";
+  const midi = await midiAccess(navigator, log);
+  state.inputs = [...midi.inputs.values()].map((p) => `${p.name} [${p.state}${p.connection ? "/" + p.connection : ""}]`);
+  log(`midi inputs: ${state.inputs.join(" | ") || "(none)"}`);
+  log(`midi outputs: ${[...midi.outputs.values()].map((p) => p.name).join(" | ") || "(none)"}`);
+  if (editorTabs) log(t("editorOpen"));
+  editorTabs = 0;
+  return lastUp = new Updater(midi, log, { refresh: () => navigator.requestMIDIAccess({ sysex: true }) });
+}
+$("go").addEventListener("click", async () => {
+  if (writing) return;
+  const nk = noticeOf();
+  if (nk && !confirm(t(nk + "Confirm"))) { $("notice").scrollIntoView({ behavior: "smooth" }); return; }
+  lockInstaller(true);
+  try {
+    const up = await begin();
+    await runInstall({ up, image, product, ui, state });
+    sayK("done");
+  } catch (e) { showError(e); }
+  log(`firmware: ${state.fw ? `${state.fw.kind} ${state.fw.text || ""} ${state.fw.version || ""}` : "-"}`);
+  lockInstaller(false);
+});
+
+$("stock-file").addEventListener("change", async () => {
+  const epoch = ++stockFileEpoch, file = $("stock-file").files[0]; stock = null; lockInstaller(false);
+  if (!file) return;
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    log(`official file: ${file.name} ${bytes.length} B`);
+    const bad = stockFileProblem(file.name, bytes, STOCK_V15_SIZE);
+    if (bad) { if (epoch === stockFileEpoch) { sayK(bad.code, bad.detail); showTip(bad.code); } return; }
+    let verified;
+    try { verified = await validateStockPackage(bytes); }
+    catch (e) { if (epoch === stockFileEpoch) { sayK("stockModified", e.message); showTip("stockModified"); } return; }
+    if (epoch !== stockFileEpoch) return;
+    stock = verified; sayK("stockValid"); showTip(null); lockInstaller(false);
+  } catch (e) { if (epoch === stockFileEpoch) { sayK("stockError", e.message); showTip("stockError"); } }
+});
+function saveArchive(archive, fw) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], {type:"application/json"}));
+  const who = fw && fw.kind !== "jiant" ? `FM-1-${fw.kind}` : "JIANT";
+  const name = `${who}-backup-${new Date().toISOString().slice(0,10)}.json`;
+  const a = document.createElement("a"); a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return name;
+}
+$("stock-go").addEventListener("click", async () => {
+  if (!stock || writing) return;
+  const selected = stock; lockInstaller(true);
+  try {
+    const up = await begin();
+    const r = await runStock({ up, stock: selected, recovery: $("stock-recovery").checked, ui, state });
+    if (r === "done") sayK("done");
+  } catch (e) { showError(e); }
+  log(`firmware: ${state.fw ? `${state.fw.kind} ${state.fw.text || ""} ${state.fw.version || ""}` : "-"}`);
+  lockInstaller(false);
+});
+</script>
+</body>
+</html>
+

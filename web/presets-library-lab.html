@@ -1,0 +1,1312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MASHINA — Presets &amp; Projects Web Library</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#0a0a0a;color:#ededed}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1050px;padding:28px 20px 80px}
+h1{font-size:23px;letter-spacing:.08em;margin:0;color:#ff9900}h2{font-size:13px;letter-spacing:.14em;margin:4px 0 22px}
+p{line-height:1.55;color:#aaa;max-width:900px}
+.warning{border:1px solid #a96500;padding:14px 16px;border-radius:8px;color:#ffd299;background:#211607;margin:20px 0}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:24px 0 12px}
+button,.file{padding:10px 14px;border:1px solid #555;background:#222;color:white;border-radius:6px;cursor:pointer;font:inherit}
+button:hover,.file:hover{border-color:#ff9900}.file input{display:none}
+.stats{color:#999;font-size:13px;margin:5px 0 18px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:#aaa;border-bottom:1px solid #555;padding:10px 12px}
+td{padding:11px 12px;border-bottom:1px solid #303030}
+tr:nth-child(2n){background:#161616}
+.num{color:#ff9900;font-variant-numeric:tabular-nums;width:95px}.pc{color:#888;width:75px}
+.empty{color:#666}.name{font-weight:600}
+#status{white-space:pre-wrap;color:#ddd;font-size:13px;line-height:1.5}
+.foot{font-size:12px;color:#999;margin-top:24px}
+.subtle{color:#aaa;font-size:12px}
+.refs{font-variant-numeric:tabular-nums;font-size:12px;color:#c7c7c7}
+#project-map td:nth-child(1){color:#ff9900;font-weight:700}
+#project-map td:last-child{max-width:550px;word-break:break-word}
+.catalog-shell{border:1px solid #484848;border-radius:8px;padding:14px;margin:22px 0;background:#111}
+.catalog-shell h2{color:#ff9900}
+.catalog-select{width:100%;max-width:460px;background:#1e1e1e;border:1px solid #555;color:#eee;padding:7px;border-radius:5px}
+.catalog-filter{background:#202020;color:#fff;border:1px solid #666;border-radius:5px;padding:9px}
+.catalog-tables{max-height:420px;overflow:auto}
+.catalog-tables td,.catalog-tables th{padding:7px 10px}
+.catalog-tables .blocked{color:#edb070}
+.catalog-good{color:#8bd698}
+.catalog-note{font-size:12px;color:#aaa}
+.catalog-shell button:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+<h1>MASHINA</h1><h2>FM1 PERFORMANCE FW · PRESETS &amp; PROJECTS LIBRARY</h2>
+<p>For a 96-slot physical device use the Web Library manager; this legacy lab keeps its physical transfer tools restricted to the original 32-slot layout. The offline emulator tools support both layouts.</p>
+<p>This local preview models the <strong>32 USER + 32 LIBRARY</strong> layout. USER presets (001–032) remain editable on the FM1. LIBRARY positions (033–064) can be prepared from JSON, including exact 304-byte exported records.</p>
+<div class="warning"><strong>Experimental firmware required.</strong> USB library transfers work only when the FM1 reports LIB32 support. The standard firmware does not accept them. Updates may erase the 32 library slots; save an offline JSON backup before uploading or upgrading. Projects reference the same 64 shared sounds; replacing a sound changes every project that uses it. The USB feature is write-locked unless explicitly enabled in the firmware build.</div>
+<section class="catalog-shell" aria-label="Factory master catalog selector">
+ <h2>FACTORY MASTER CATALOG · 107 PRESETS</h2>
+ <p>Import the original <code>factory-presets-from-code.json</code> unchanged, or load the matching file packaged with this page. Assign any factory sound to a LIBRARY destination (033–064). The 107-preset master is never rewritten or uploaded to FM1.</p>
+ <div class="toolbar">
+  <button id="load-master" type="button">Load built-in 107-preset catalog</button>
+  <button id="download-master" type="button">Download untouched master backup</button>
+  <label class="file">Import factory catalog / selection JSON <input id="import-master" type="file" accept=".json,application/json"/></label>
+  <label class="file">Import complete drum-kit records JSON <input id="import-drum-kits" type="file" accept=".json,application/json"/></label>
+  <button id="load-drum-kits" type="button" disabled>Load compiled drum kits</button>
+  <button id="defaults-master" type="button" disabled>Fill 32 factory defaults</button>
+  <button id="export-master" type="button" disabled>Export my 32-slot selection JSON</button>
+  <button id="prepare-master" type="button" disabled>Prepare 32-slot upload pack</button>
+ </div>
+ <p class="catalog-note" id="catalog-state">No factory source loaded. The original master file is not modified by this page.</p>
+ <div class="toolbar">
+  <label for="catalog-filter">Search catalog</label>
+  <input class="catalog-filter" id="catalog-filter" placeholder="Name or engine" aria-label="Search 107 factory presets" />
+  <label for="catalog-engine">Engine</label>
+  <select class="catalog-filter" id="catalog-engine"><option value="">All engines</option></select>
+ </div>
+ <div class="catalog-tables">
+  <table aria-label="107 factory source sounds"><thead><tr><th>Factory #</th><th>Preset</th><th>Engine</th><th>Complete binary?</th><th>Assign to LIBRARY</th></tr></thead><tbody id="catalog-list"></tbody></table>
+ </div>
+ <h2 style="margin-top:24px">YOUR 32 LIBRARY DESTINATIONS (033–064)</h2>
+ <p class="catalog-note">Selections can include all four drum engines. The separate, firmware-derived 18-kit record file completes their 304-byte sound payloads without changing the 107-preset master JSON. A selection exported after drum kits are loaded includes those records for a self-contained backup.</p>
+ <table aria-label="Factory sound selection for 32 LIBRARY slots"><thead><tr><th>LIBRARY</th><th>Assigned factory sound</th><th>Upload readiness</th></tr></thead><tbody id="catalog-assignments"></tbody></table>
+</section>
+<section class="catalog-shell" aria-label="Inspect offline emulator backup" id="emu-inspection">
+ <h2>EMULATOR SNAPSHOT · OFFLINE INSPECTION</h2>
+ <p>Open a JSON exported by the MASHINA emulator. Inspect the exact saved USER 001–032, LIBRARY 033–064 or 033–128, and 8 projects with sections A–D. This is read-only and does not replace any prepared Web Library presets or browser saves.</p>
+ <div class="toolbar">
+  <label class="file">Inspect emulator snapshot (.json) <input id="inspect-emu" type="file" accept=".json,application/json"/></label>
+  <button id="export-emu-projects" type="button" disabled>Export inspected projects JSON</button>
+  <button id="export-emu-library" type="button" disabled>Export stored LIBRARY overrides JSON</button>
+ </div>
+ <p id="emu-import-status" class="stats" role="status" aria-live="polite">Choose an emulator JSON to inspect. No data will be changed.</p>
+ <p id="emu-summary" class="stats">No emulator snapshot loaded.</p>
+ <div class="catalog-shell" id="emu-editor" aria-label="Selective offline LIBRARY patching">
+  <h2>SELECTIVE USER &amp; LIBRARY RESTORE · OFFLINE JSON ONLY</h2>
+  <p>Build a new complete emulator backup with selected USER 001–032 and/or LIBRARY sounds through 064 or 128. The source can be a validated factory preset, a saved LIBRARY override, or a complete USER sound (including matching FM6/drum companion) from this or a second emulator JSON. Unselected USER and LIBRARY records, project references/settings, and unrelated flash sectors remain byte-identical. The current browser saves and FM1 are never changed.</p>
+  <div class="toolbar">
+   <label class="file">Optional: Load source emulator JSON <input id="emu-source-file" type="file" accept=".json,application/json"/></label>
+   <span class="subtle" id="emu-source-info">No second snapshot selected.</span>
+  </div>
+  <div class="toolbar">
+   <label for="emu-source-type">Source</label>
+   <select id="emu-source-type" class="catalog-select"><option value="factory">Factory 107-preset catalog</option><option value="snapshot">Saved LIBRARY overrides from source JSON</option><option value="user">Saved USER presets from source JSON (complete records only)</option></select>
+   <select id="emu-source-select" class="catalog-select" aria-label="Source sound"></select>
+   <label for="emu-target-type">Destination</label>
+   <select id="emu-target-type" class="catalog-select"><option value="library">LIBRARY</option><option value="user">USER 001–032</option></select>
+   <select id="emu-target-select" class="catalog-select" aria-label="Destination sound slot"></select>
+   <button id="emu-stage" type="button" disabled>Queue replacement</button>
+   <button id="emu-clear-target" type="button" disabled>Queue factory fallback</button>
+  </div>
+  <p id="emu-impact" class="catalog-note">Import a target emulator JSON above to enable staging.</p>
+  <table aria-label="Pending USER and LIBRARY replacements"><thead><tr><th>Destination</th><th>Current</th><th>Proposed</th><th>References</th><th>Action</th></tr></thead><tbody id="emu-pending"></tbody></table>
+  <details id="emu-project-editor" style="margin:16px 0">
+   <summary>Optional: reassign project track preset references (8 projects × A–D)</summary>
+   <p>Only existing saved sections can be edited. Their names, per-project settings, and every sound remain unchanged; only the selected T1–T6 preset reference is reassigned. Empty USER destinations are blocked.</p>
+   <div class="toolbar">
+    <select id="emu-project-position" class="catalog-select" aria-label="Saved project section"></select>
+    <select id="emu-project-track" class="catalog-select" aria-label="Track"><option value="1">T1</option><option value="2">T2</option><option value="3">T3</option><option value="4">T4</option><option value="5">T5</option><option value="6">T6</option></select>
+    <select id="emu-project-ref" class="catalog-select" aria-label="New preset reference"></select>
+    <button id="emu-project-stage" type="button" disabled>Queue reference reassignment</button>
+   </div>
+   <table aria-label="Queued project reference reassignments"><thead><tr><th>Section</th><th>Track</th><th>Current ref</th><th>New ref</th><th>Action</th></tr></thead><tbody id="emu-project-pending"></tbody></table>
+ </details>
+ <div class="toolbar">
+   <button id="emu-export-patched" type="button" disabled>Export modified complete emulator JSON</button>
+   <button id="emu-reset-pending" type="button" disabled>Discard queued changes</button>
+  </div>
+  <p id="emu-edit-status" class="stats" role="status" aria-live="polite">Changes are prepared offline; export a new complete emulator JSON to try them in an isolated emulator session. Keep your original backups.</p>
+ </div>
+ <h2>USER · 001–032</h2>
+ <table aria-label="Snapshot USER presets"><thead><tr><th>USER</th><th>Name</th><th>Engine</th><th>State</th><th>Project usage</th></tr></thead><tbody id="emu-users"></tbody></table>
+ <h2 style="margin-top:24px">LIBRARY · 033–064</h2>
+ <table aria-label="Snapshot LIBRARY presets"><thead><tr><th>LIBRARY</th><th>Name</th><th>Engine</th><th>State</th><th>Project usage</th></tr></thead><tbody id="emu-library"></tbody></table>
+ <h2 style="margin-top:24px">PROJECTS · 8 × A–D</h2>
+ <table aria-label="Snapshot project sections"><thead><tr><th>Project</th><th>Section</th><th>Name</th><th>Tracks T1–T6</th></tr></thead><tbody id="emu-projects"></tbody></table>
+ <p class="catalog-note">USER sound sources are reconstructed from exact saved 192-byte records; FM6 and drum transfers require a matching tagged 112-byte companion, otherwise they are disabled. A sound without its required companion is never substituted. LIBRARY slots without a saved override show their compiled factory name and engine from the validated, bundled 107-sound catalog. Their state remains “Factory default”, not “Custom override”. The original snapshot remains the lossless recovery file.</p>
+</section>
+<div class="toolbar">
+ <label class="file">Import prepared 304-byte records JSON <input id="import" type="file" accept=".json,application/json"/></label>
+ <button id="export" type="button">Export prepared 32-slot pack</button>
+ <button id="clear" type="button">Clear preview</button>
+</div>
+<div class="toolbar">
+ <button id="connect" type="button">Connect to experimental FM1</button>
+ <button id="capture-user" type="button" disabled>Capture 32 USER slots</button>
+ <button id="backup-device" type="button" disabled>Back up device LIBRARY to JSON</button>
+ <label class="file">Verify saved LIBRARY backup <input id="verify-library-backup" type="file" accept=".json,application/json"/></label>
+ <button id="upload-device" type="button" disabled>Upload prepared LIBRARY slots</button>
+ <p id="bulk-impact" class="stats">Prepare a pack and verify a complete FM1 backup to preview the batch.</p>
+ <div class="catalog-shell">
+ <h2>DEVICE LIBRARY · SELECTED SLOT</h2>
+ <p>Choose any LIBRARY destination (033–064). Use a prepared sound or restore the built-in factory fallback. Saved project and current performance references block changes. Capture and verify a fresh complete FM1 backup first; do not touch FM1 controls during the operation.</p>
+ <label>Prepared source <select id="physical-source" class="catalog-select"></select></label><p class="subtle">Use Capture 32 USER slots, Import prepared records or Prepare 32-slot upload pack to populate the source selector. Verifying a backup does not change the prepared pack.</p>
+ <label>Destination <select id="physical-target" class="catalog-select"></select></label>
+ <button id="physical-put" type="button" disabled>Write selected LIBRARY slot</button>
+ <button id="physical-reset" type="button" disabled>Reset selected slot to factory</button>
+ <p id="physical-impact" class="stats">Verify a complete backup to inspect destination usage.</p>
+ </div>
+ <div class="catalog-shell">
+ <h2>DEVICE USER · SELECTIVE RESTORE TRIAL</h2>
+ <p>Restore one complete prepared sound into an empty USER slot. Existing USER sounds, LIBRARY, projects and settings stay unchanged. Use the Prepared source selector above. Drum kits and FM6 require matching companion data; a USB interruption can leave a partial operation.</p>
+ <label>USER destination <select id="user-target" class="catalog-select"></select></label>
+ <button id="user-restore" type="button" disabled>Restore selected sound to USER</button>
+ <p id="user-impact" class="stats">Verify a complete FM1 backup and prepare a sound first.</p>
+ </div>
+</div>
+<div class="toolbar">
+ <button id="probe-flash" type="button" disabled>Inspect flash (read-only)</button>
+ <button id="backup-legacy" type="button" disabled>Back up original FM1 projects, USER & settings (read-only)</button>
+ <label class="file">Verify saved original backup <input id="verify-legacy-backup" type="file" accept=".json,application/json"/></label>
+ <label class="file">Extract original USER sounds from saved backup (offline, read-only) <input id="extract-legacy-user" type="file" accept=".json,application/json"/></label>
+ <label class="file">Create fresh MPR1 emulator snapshot from original backup (offline) <input id="prepare-legacy-emulator" type="file" accept=".json,application/json"/></label>
+ <button id="backup-projects" type="button" disabled>Backup 8 projects (A–D)</button>
+ <button id="view-projects" type="button" disabled>Inspect FM1 project references</button>
+ <label class="file">Preview projects JSON <input id="preview-projects" type="file" accept=".json,application/json"/></label>
+ <button id="backup-full" type="button" disabled>Backup complete FM1</button>
+ <label class="file">Verify saved complete backup <input id="verify-full-backup" type="file" accept=".json,application/json"/></label>
+ <label class="file" id="label-restore-projects">Restore projects JSON <input id="restore-projects" type="file" accept=".json,application/json" disabled/></label>
+ <label class="file" id="label-restore-full">Restore complete FM1 JSON <input id="restore-full" type="file" accept=".json,application/json" disabled/></label>
+</div>
+<details id="flash-compare-panel" style="margin:12px 0 18px">
+ <summary>Compare two physical flash diagnostics offline (read-only)</summary>
+ <p>Use two separately downloaded <code>mashina-flash-diagnostic.json</code> reports from the same FM1 to compare all 53 current active-state sector CRC32 fingerprints (or two compatible historical 40/46-sector maps). Comparison does not write anything and never grants physical flash permission. The two reports must use the same exact address map and contain complete fingerprints.</p>
+ <div class="toolbar">
+  <label class="file">Before diagnostic JSON <input id="flash-compare-before" type="file" accept=".json,application/json"/></label>
+  <label class="file">After diagnostic JSON <input id="flash-compare-after" type="file" accept=".json,application/json"/></label>
+  <button id="flash-compare-run" type="button" disabled>Compare read-only fingerprints</button>
+ </div>
+ <p id="flash-compare-status" class="stats" role="status">Choose two complete diagnostics to compare. Both original files are kept intact.</p>
+</details>
+<p class="foot"><strong>Physical write scope:</strong> Selected-slot and bulk LIBRARY writes require initialized, format-disabled firmware and a fresh verified full backup. Referenced changes are blocked, including current performance. A bulk upload changes only prepared nonempty slots; unchanged slots are skipped and a blocked change refuses the whole batch before writing. USB interruption can leave a partially applied batch; never retry without a fresh inspection. Selective USER restoration is limited to one empty slot at a time. Occupied USER slots and project/full-device restoration remain locked. Offline composition, backup and read-only inspection remain available.</p>
+<div class="stats" id="conn">Not connected. No device write can occur.</div>
+<div class="stats" id="stats">0 prepared · 32 empty · PC 32–63</div>
+<table aria-label="Library slots"><thead><tr><th>Slot</th><th>MIDI PC</th><th>Name</th><th>Engine</th><th>Binary size</th><th>Used in projects</th><th>Action</th></tr></thead><tbody id="slots"></tbody></table>
+<h2 style="margin-top:32px">PROJECTS · A–D REFERENCE MAP</h2>
+<p class="subtle">Inspect a projects-only JSON offline or read the connected FM1. Each section lists six preset identities. This view never writes to the device.</p>
+<div class="stats" id="project-info">No project reference data loaded.</div>
+<table aria-label="Project preset references"><thead><tr><th>Project</th><th>Section</th><th>Name</th><th>Track references T1–T6</th></tr></thead><tbody id="project-map"></tbody></table>
+<pre id="status" role="status" aria-live="polite"></pre>
+<p class="foot">All preset backups preserve the full 304-byte sound and FM6/drum-kit sidecar. Project-only JSON uses compact preset references and independent project settings. Complete backup also includes global device settings and the current unsaved performance.</p>
+<script type="module">
+import {decodeRecord,parseImportedLibrary,LIBRARY_SLOTS} from "./presets-library-codec.mjs";
+import {SOURCE_FORMAT,SELECTION_FORMAT,importFactoryCatalog,defaultFactorySelection,
+        validateFactorySelection,factorySelectionFile,importFactorySelection,
+        importFactoryDrumRecords,buildFactoryUpload}
+  from "./factory-catalog-selection.mjs";
+import {connectLibraryMidi} from "./presets-library-midi.mjs";
+import {captureBackup,readBackup} from "./fm1backup.js";
+import {extractLegacyUserPresets,freshMpr1EmulatorFromLegacy} from "./legacy-user-extract.mjs";
+import {capability,readLibrary,captureUser,uploadPrepared,libraryBackupFile} from "./presets-library-sync.mjs";
+import {captureProjectsOnly,captureFullDevice,restoreProjectsOnly,restoreFullDevice,projectCapability,validateFullDevice,probeFlash,captureFlashFingerprints,captureCleanLayoutPreflight,compareFlashFingerprints,planLibraryChanges,applyVerifiedLibraryChanges,planUserRestore,applyVerifiedUserRestore} from "./full-device-backup.mjs";
+import {auditFlashProbe} from "./flash-readiness.mjs";
+import {analyzeFlashFingerprints} from "./flash-fingerprint-analysis.mjs";
+import {restoreProjectsBackup,projectsBackup,decodeProject} from "./projects-library-codec.mjs";
+import {inspectProjectReferences} from "./projects-library-view.mjs";
+import {inspectEmulatorFlash,resolveFactoryFallbacks} from "./emulator-library-inspector.mjs";
+import {snapshotSourceRecords,userSourceRecords,factorySourceRecords,editEmulatorLibrarySnapshot,editEmulatorUserSnapshot,editEmulatorProjectReferences} from "./emulator-snapshot-editor.mjs";
+import {inspectProjectReferences as inspectUsage} from "./projects-library-view.mjs";
+const $=id=>document.getElementById(id);
+let slots=Array.from({length:LIBRARY_SLOTS},()=>null);
+/* Archive/project restore remains locked. LIBRARY and selective empty USER
+ * operations use the independently verified complete-backup gate. */
+const PHYSICAL_WRITES_APPROVED=false;
+let device=null,cap=null,projectCap=null,backedUp=false,wholeBackup=false,busy=false;
+// Authorization requires re-importing the exact JSON saved to disk, not just
+// clicking a download link. Evidence is invalidated on connection or writes.
+let pendingLibraryBackup=null,pendingFullBackup=null,verifiedFullFile=null;
+let pendingLegacyBackup=null,verifiedLegacyBackup=false;
+let inspectedProjects=null;
+let sourceCatalog=null,sourceSelection=Array(32).fill(null),sourceKitRecords=null;
+let catalogNeedsPrepare=false,preparedOrigin="No upload pack prepared";
+const engineLabels=new Map([[0,"ANALOG"],[10,"DRUM-X"],[5,"VOICE"],[3,"LOFI"],[12,"FM6"],[2,"PHASE"],[7,"WHEEL"],[11,"NOISE"],[15,"DRUM-LAB"],[16,"INDUSTRI"],[17,"BRASS"],[18,"ATMOS"],[19,"DRUM-AC"],[20,"DRUM-IND"]]);
+function catalogStatus(message){
+  const v=sourceCatalog?validateFactorySelection(sourceCatalog,sourceSelection,sourceKitRecords):null;
+  const label=sourceCatalog?
+    `107 master presets loaded · ${v.entries.filter(Boolean).length}/32 assigned · ${v.ready} complete · ${v.blocked} need drum-kit sidecars.`:
+    "No master JSON loaded. Original 107 sounds remain available in the source file.";
+  $("catalog-state").textContent=message?label+" "+message:label;
+  $("load-drum-kits").disabled=!sourceCatalog;
+  $("defaults-master").disabled=!sourceCatalog;
+  $("export-master").disabled=!sourceCatalog;
+  // A catalog upload is an exact 32-sound snapshot: never silently leave
+  // stale LIBRARY slots from a previous pack when positions are unassigned.
+  $("prepare-master").disabled=!sourceCatalog||v.blocked!==0||v.ready!==32;
+  connectionStatus();
+}
+function renderCatalog(){
+  const list=$("catalog-list");list.replaceChildren();
+  const destinations=$("catalog-assignments");destinations.replaceChildren();
+  catalogStatus();
+  if(!sourceCatalog)return;
+  const filter=$("catalog-filter").value.trim().toLowerCase();
+  const engine=$("catalog-engine").value;
+  for(const patch of sourceCatalog.presets){
+    if(engine!==""&&String(patch.engine)!==engine)continue;
+    if(filter&&!(patch.name+" "+patch.engineName).toLowerCase().includes(filter))continue;
+    const row=document.createElement("tr");
+    [String(patch.factoryIndex).padStart(3,"0"),patch.name,patch.engineName,
+      patch.requiresEngineFactoryKit?"Kit conversion pending":"Complete sound"].forEach((value,i)=>{
+        const td=document.createElement("td");td.textContent=value;
+        if(i===0)td.className="num";
+        if(i===3)td.className=patch.requiresEngineFactoryKit?"blocked":"catalog-good";
+        row.append(td);
+      });
+    const cell=document.createElement("td"),select=document.createElement("select");
+    select.className="catalog-select";
+    const options=[["","Not assigned"],...Array.from({length:32},(_,i)=>[String(i),String(i+33).padStart(3,"0")])];
+    for(const [value,label] of options){const opt=document.createElement("option");opt.value=value;opt.textContent=label;select.append(opt)}
+    const location=sourceSelection.indexOf(patch.factoryIndex-1);
+    select.value=location>=0?String(location):"";
+    select.addEventListener("change",()=>{
+      catalogNeedsPrepare=true;
+      const old=sourceSelection.indexOf(patch.factoryIndex-1);
+      if(old>=0)sourceSelection[old]=null;
+      if(select.value!=="")sourceSelection[Number(select.value)]=patch.factoryIndex-1;
+      renderCatalog();
+    });
+    cell.append(select);row.append(cell);list.append(row);
+  }
+  const view=validateFactorySelection(sourceCatalog,sourceSelection,sourceKitRecords);
+  for(let i=0;i<32;i++){
+    const row=document.createElement("tr"),td=document.createElement("td");
+    td.textContent=String(i+33).padStart(3,"0");td.className="num";row.append(td);
+    const sound=document.createElement("td"),select=document.createElement("select");
+    select.className="catalog-select";
+    const empty=document.createElement("option");empty.value="";empty.textContent="— Empty —";select.append(empty);
+    for(const [engineName,id] of engineLabels){
+      const group=document.createElement("optgroup");group.label=engineName;
+      for(const p of sourceCatalog.presets.filter(x=>x.engine===id)){
+        const option=document.createElement("option");
+        option.value=String(p.factoryIndex-1);
+        option.textContent=p.name+(p.requiresEngineFactoryKit?" · kit pending":"");
+        group.append(option);
+      }
+      select.append(group);
+    }
+    select.value=sourceSelection[i]===null?"":String(sourceSelection[i]);
+    select.addEventListener("change",()=>{
+      catalogNeedsPrepare=true;
+      sourceSelection[i]=select.value===""?null:Number(select.value);
+      renderCatalog();
+    });
+    sound.append(select);row.append(sound);
+    const ready=document.createElement("td");const item=view.entries[i];
+    ready.textContent=!item?"EMPTY":item.ready?"Complete binary":"Needs drum kit";
+    ready.className=item&&!item.ready?"blocked":"catalog-good";row.append(ready);
+    destinations.append(row);
+  }
+}
+function loadMaster(data,description){
+  const catalog=importFactoryCatalog(data);
+  sourceCatalog=catalog;
+  sourceKitRecords=null;
+  catalogNeedsPrepare=true;
+  sourceSelection=Array(32).fill(null);
+  const engine=$("catalog-engine");engine.replaceChildren();
+  const all=document.createElement("option");all.value="";all.textContent="All engines";engine.append(all);
+  for(const [label,id] of engineLabels){const opt=document.createElement("option");opt.value=String(id);opt.textContent=label;engine.append(opt)}
+  engine.value="";$("catalog-filter").value="";
+  renderCatalog();
+  catalogStatus("Loaded "+description+"; original JSON and prepared FM1 slots unchanged.");
+}
+async function loadKitSource(){
+  if(!sourceCatalog)throw Error("Load the 107-preset master catalog first");
+  const response=await fetch("./factory-drum-records.json",{cache:"no-store"});
+  if(!response.ok)throw Error("Derived 18-kit record file is not bundled (HTTP "+response.status+"); import the sidecars JSON manually instead");
+  const kits=importFactoryDrumRecords(await response.json(),sourceCatalog);
+  sourceKitRecords=kits;
+  catalogNeedsPrepare=true;
+  renderCatalog();
+  catalogStatus("All 18 factory drum kits now have complete binary sidecars; original 107 JSON is unchanged.");
+}
+$("download-master").addEventListener("click",()=>action(async()=>{
+  const response=await fetch("./factory-presets-from-code.json",{cache:"no-store"});
+  if(!response.ok)throw Error("The protected 107-preset master is missing (HTTP "+response.status+")");
+  const exactText=await response.text();
+  importFactoryCatalog(JSON.parse(exactText)); // refuse incomplete backup
+  // Preserve the original exact JSON bytes, including whitespace, not a
+  // potentially lossy normalized/reformatted JSON reconstruction.
+  const url=URL.createObjectURL(new Blob([exactText],{type:"application/json"}));
+  const a=document.createElement("a");
+  a.href=url;a.download="mashina-factory-master-107-unaltered.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),250);
+  $("status").textContent="Downloaded the unaltered 107-preset master catalog as a separate offline backup. No FM1 or working selection was changed.";
+}));
+$("load-master").addEventListener("click",()=>action(async()=>{
+  const response=await fetch("./factory-presets-from-code.json",{cache:"no-store"});
+  if(!response.ok)throw Error("Bundled master catalog not available: HTTP "+response.status);
+  loadMaster(await response.json(),"built-in source catalog");
+  try{await loadKitSource();}catch(err){
+    catalogStatus("Optional drum-kit records unavailable: "+err.message);
+  }
+}));
+$("load-drum-kits").addEventListener("click",()=>action(loadKitSource));
+$("import-drum-kits").addEventListener("change",async event=>{
+  const file=event.target.files?.[0];event.target.value="";if(!file)return;
+  try{
+    if(!sourceCatalog)throw Error("Load the 107-preset master first");
+    const kits=importFactoryDrumRecords(JSON.parse(await file.text()),sourceCatalog);
+    sourceKitRecords=kits;catalogNeedsPrepare=true;renderCatalog();
+    catalogStatus("Loaded all 18 exact factory drum kits from "+file.name+".");
+  }catch(error){$("status").textContent="Drum kit import refused: "+error.message+". Existing catalog and upload pack unchanged."}
+});
+$("import-master").addEventListener("change",async event=>{
+  const file=event.target.files?.[0];event.target.value="";if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());
+    if(data.format===SOURCE_FORMAT)loadMaster(data,file.name);
+    else if(data.format===SELECTION_FORMAT){
+      const selected=importFactorySelection(data);
+      loadMaster(selected.catalog,file.name);
+      sourceSelection=selected.selection;sourceKitRecords=selected.drumRecords;
+      catalogNeedsPrepare=true;
+      renderCatalog();
+      catalogStatus("Restored exact 32-slot selection from "+file.name+".");
+    }else throw Error("Expected the original 107-preset catalog or a factory-selection-32 JSON");
+  }catch(error){$("status").textContent="Catalog import rejected: "+error.message+". Previous catalog and prepared upload pack have not been changed."}
+});
+$("catalog-filter").addEventListener("input",renderCatalog);
+$("catalog-engine").addEventListener("change",renderCatalog);
+$("defaults-master").addEventListener("click",()=>{
+  if(!sourceCatalog)return;
+  sourceSelection=defaultFactorySelection(sourceCatalog);
+  catalogNeedsPrepare=true;renderCatalog();
+  catalogStatus("All 32 firmware factory fallbacks selected. "+(sourceKitRecords?
+                "All drum kits are available.":"Load the compiled drum-kit sidecars to prepare the whole pack."));
+});
+$("export-master").addEventListener("click",()=>{
+  if(!sourceCatalog)return;
+  downloadFile("mashina-factory-selection-32.json",factorySelectionFile(sourceCatalog,sourceSelection,sourceKitRecords));
+  catalogStatus("Saved self-contained 107-master + 32-slot selection JSON. The master remains unchanged.");
+});
+$("prepare-master").addEventListener("click",()=>{
+  if(!sourceCatalog)return;
+  try{
+    const view=validateFactorySelection(sourceCatalog,sourceSelection,sourceKitRecords);
+    if(view.ready!==32||view.blocked||view.empty)
+      throw Error("Fill all 32 LIBRARY positions with complete sounds before preparing a 32-slot snapshot");
+    const entries=buildFactoryUpload(sourceCatalog,sourceSelection,sourceKitRecords);
+    // Transactional: no existing prepared record is touched unless the
+    // ENTIRE new pack is independently validated and complete.
+    const next=Array(32).fill(null);
+    for(const item of entries)next[item.slot]=Uint8Array.from(item.recordBytes);
+    slots=next;
+    catalogNeedsPrepare=false;
+    preparedOrigin="Factory catalog selection";
+    render();connectionStatus();
+    $("status").textContent=entries.length+" complete source sounds prepared for LIBRARY 033–064. FM1 flash untouched. Back up the device before any future upload.";
+  }catch(error){$("status").textContent="Cannot prepare catalog for upload: "+error.message+". Existing prepared slots untouched.";}
+});
+function showProjects(file){
+  const view=inspectProjectReferences(file);
+  inspectedProjects=view;
+  const tbody=$("project-map");tbody.replaceChildren();
+  let filled=0;
+  for(const section of view.sections){
+    if(!section.empty)filled++;
+    const tr=document.createElement("tr");
+    const vals=[String(section.project),section.section,section.name||"—",
+      section.empty?"EMPTY":section.tracks.map(t=>"T"+t.track+": "+t.label).join(" · ")];
+    vals.forEach((value,i)=>{
+      const td=document.createElement("td");td.textContent=value;
+      if(i===3)td.className="refs";tr.append(td);
+    });
+    tbody.append(tr);
+  }
+  $("project-info").textContent=filled+" populated sections · "+(32-filled)+
+    " empty · "+view.usage.filter(x=>x.length).length+" different preset slots referenced";
+  render();
+}
+function physicalControls(){
+  const source=$("physical-source"),target=$("physical-target");
+  const old=source.value,oldTarget=target.value;
+  source.replaceChildren();
+  for(const item of prepared()){
+    const opt=document.createElement("option");opt.value=String(item.slot);
+    const user=preparedOrigin==="Captured USER slots";
+    opt.textContent=(user?"USER ":"PACK ")+String(item.slot+(user?1:33)).padStart(3,"0")+" · "+item.name;source.append(opt);
+  }
+  if(!source.options.length){const opt=document.createElement("option");opt.value="";opt.textContent="No prepared sounds — capture USER or import a pack";source.append(opt);}
+  if([...source.options].some(o=>o.value===old))source.value=old;
+  if(!target.options.length)for(let i=0;i<32;i++){
+    const opt=document.createElement("option");opt.value=String(i);target.append(opt);
+  }
+  if(oldTarget!=="")target.value=oldTarget;
+  for(const opt of target.options){
+    const i=Number(opt.value),rec=verifiedFullFile?.libraryPresets[i];
+    opt.textContent=String(i+33).padStart(3,"0")+" · "+
+      (verifiedFullFile?(rec?decodeRecord(rec).name:"Factory fallback"):"Not inspected");
+  }
+  const ready=!busy&&device&&cap?.writable&&projectCap?.writable&&!projectCap.canInitialize&&wholeBackup&&verifiedFullFile;
+  const i=Number(target.value);
+  let available=false,reason="Verify a complete backup to inspect destination usage.";
+  if(verifiedFullFile){
+    // Use a hypothetical different record (or null) only to inspect impact.
+    const refs=[];
+    for(let k=0;k<32;k++)if(verifiedFullFile.projects[k])
+      decodeProject(verifiedFullFile.projects[k]).refs.forEach((r,t)=>{
+        if(r===i+32)refs.push("P"+(Math.floor(k/4)+1)+":"+"ABCD"[k%4]+"/T"+(t+1));
+      });
+    decodeProject(verifiedFullFile.currentPerformance).refs.forEach((r,t)=>{
+      if(r===i+32)refs.push("Current performance/T"+(t+1));
+    });
+    available=!refs.length;
+    reason=refs.length?"BLOCKED — "+refs.join(", "):"No saved or current performance references.";
+  }
+  $("physical-impact").textContent=reason;
+  source.disabled=!!busy;target.disabled=!!busy;
+  $("physical-put").disabled=!ready||!available||source.value===""||catalogNeedsPrepare;
+  $("physical-reset").disabled=!ready||!available||!verifiedFullFile?.libraryPresets[i];
+  updateBulkImpact(ready);
+  updateUserImpact(ready);
+}
+function connectionStatus(){
+  $("conn").textContent=device?`Connected: ${device.name}. LIB32 v${cap.version}, ${cap.slots} slots (${cap.writable?"write-enabled":"read-only"}); MPR1 projects: ${projectCap?(projectCap.writable?"write-enabled":"read-only"):"unsupported"}.`:"Not connected. No device write can occur.";
+  $("connect").disabled=busy;
+  $("capture-user").disabled=busy||!device;
+  $("backup-device").disabled=busy||!device;
+  // Bulk authorization is derived in physicalControls from the full snapshot.
+  $("probe-flash").disabled=busy||!device;
+  $("backup-legacy").disabled=busy||!device;
+  $("backup-projects").disabled=busy||!device||!projectCap;
+  $("view-projects").disabled=busy||!device||!projectCap;
+  $("backup-full").disabled=busy||!device||!projectCap;
+  $("restore-projects").disabled=!PHYSICAL_WRITES_APPROVED||busy||!device||!projectCap?.writable||!wholeBackup;
+  $("restore-full").disabled=!PHYSICAL_WRITES_APPROVED||busy||!device||!projectCap?.writable||!cap?.writable||!wholeBackup;
+  physicalControls();
+}
+async function action(fn){
+  if(busy)return;busy=true;connectionStatus();
+  try{await fn();}catch(err){$("status").textContent="Action failed: "+err.message;}
+  finally{busy=false;connectionStatus();}
+}
+function downloadFile(name, data){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),250);
+}
+function prepared(){
+  return slots.flatMap((r,i)=>r?[{slot:i,...decodeRecord(r)}]:[]);
+}
+
+function render(){
+  const body=$("slots");body.replaceChildren();
+  let used=0;
+  for(let i=0;i<LIBRARY_SLOTS;i++){
+    const rec=slots[i],p=rec?decodeRecord(rec):null;if(p)used++;
+    const row=document.createElement("tr");
+    const vals=[String(33+i).padStart(3,"0"),String(32+i),p?.name||"EMPTY",p?String(p.engine):"—",rec?"304 bytes":"—"];
+    vals.forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;
+      if(j===0)td.className="num";if(j===1)td.className="pc";if(j===2)td.className=p?"name":"empty";row.append(td)});
+    const places=inspectedProjects?.usage[i+32]??[];
+    const useCell=document.createElement("td");
+    useCell.className="refs";
+    useCell.textContent=places.length?places.length+" track"+(places.length===1?"":"s"):"—";
+    if(places.length)useCell.title=places.map(v=>"P"+v.project+":"+v.section+" T"+v.track).join(", ");
+    row.append(useCell);
+    const action=document.createElement("td");
+    if(rec){const b=document.createElement("button");b.textContent="Remove";b.addEventListener("click",()=>{slots[i]=null;render()});action.append(b)}
+    row.append(action);body.append(row);
+  }
+  $("stats").textContent=`${used} prepared · ${LIBRARY_SLOTS-used} empty · PC 32–63`;
+  physicalControls();
+}
+$("import").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  try {
+    const data=JSON.parse(await file.text());
+    if(data.format===SOURCE_FORMAT||data.format===SELECTION_FORMAT)
+      throw Error("Use 'Import factory catalog / selection JSON' above for the 107-preset master.");
+    const imports=parseImportedLibrary(data);
+    const next=slots.slice(),seen=new Set();
+    for(const item of imports){
+      if(item.slot<0||item.slot>=32||seen.has(item.slot))throw new Error("Invalid or duplicate library slot "+item.slot);
+      seen.add(item.slot);next[item.slot]=item.record;
+    }
+    slots=next;
+    catalogNeedsPrepare=false;
+    preparedOrigin="Imported binary preset records";
+    render();connectionStatus();
+    $("status").textContent=`Imported ${imports.length} valid records from ${file.name}. Device flash is untouched.`;
+  }catch(err){$("status").textContent=`Import rejected: ${err.message}. Existing preview remains unchanged.`;}
+  e.target.value="";
+});
+$("clear").addEventListener("click",()=>{slots.fill(null);catalogNeedsPrepare=true;preparedOrigin="None";render();connectionStatus();$("status").textContent="Preview cleared; device unaffected."});
+$("export").addEventListener("click",()=>{
+  if(catalogNeedsPrepare){
+    $("status").textContent="Factory selection changed. First export your self-contained 32-slot selection JSON, or click Prepare 32-slot upload pack before exporting binary sounds. The previous prepared pack has not been overwritten.";
+    return;
+  }
+  const patches=prepared();
+  downloadFile("mashina-library-32.json",libraryBackupFile(patches));
+  $("status").textContent=`Exported ${patches.length} complete records to offline JSON.`;
+});
+$("connect").addEventListener("click",()=>action(async()=>{
+  device?.close();device=null;cap=null;projectCap=null;backedUp=false;wholeBackup=false;
+  pendingLibraryBackup=null;pendingFullBackup=null;verifiedFullFile=null;
+  pendingLegacyBackup=null;verifiedLegacyBackup=false;
+  const d=await connectLibraryMidi();
+  try{
+    const c=await capability(d.request);
+    if(c.slots!==32)throw Error("This legacy lab supports physical transfers only for 32 LIBRARY slots. Use the Web Library manager for LIB96.");
+    let pc=null;
+    try{pc=await projectCapability(d.request)}catch(_){/* LIB32-only firmware */}
+    device=d;cap=c;projectCap=pc;
+  }catch(err){d.close();throw err;}
+  $("status").textContent=`Connected to ${device.name}. Download a JSON backup before writing to LIBRARY.`;
+}));
+$("capture-user").addEventListener("click",()=>action(async()=>{
+  if(!device)throw new Error("Connect first");
+  const list=await captureUser(device.request,(i,n)=>$("status").textContent=`Capturing USER ${i}/${n}...`);
+  slots=Array.from({length:32},()=>null);
+  for(const item of list)slots[item.slot]=Uint8Array.from(item.recordBytes);
+  catalogNeedsPrepare=false;
+  preparedOrigin="Captured USER slots";
+  render();connectionStatus();
+  downloadFile("mashina-user-to-library-32.json",libraryBackupFile(list,"user-capture"));
+  $("status").textContent=`Captured ${list.length} complete USER presets, including drum and FM6 sidecars. JSON backup saved; preview populated.`;
+}));
+$("backup-device").addEventListener("click",()=>action(async()=>{
+  if(!device)throw new Error("Connect first");
+  const list=await readLibrary(device.request,(i,n)=>$("status").textContent=`Backing up LIBRARY ${i}/${n}...`);
+  const backup=libraryBackupFile(list);
+  pendingLibraryBackup=JSON.stringify(backup);
+  backedUp=false;
+  downloadFile("mashina-library-device-backup.json",backup);
+  $("status").textContent=`LIBRARY backup download started (${list.length} overrides). Re-import your saved JSON using Verify saved LIBRARY backup to unlock upload.`;
+}));
+// Validate a real offline copy of the just-captured target before enabling
+// any experimental flash write. A previous backup from another device or a
+// differently edited JSON never counts as current authorization.
+$("verify-library-backup").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";if(!file)return;
+  await action(async()=>{
+    if(!device||!pendingLibraryBackup)throw Error("Capture a fresh LIBRARY backup from this connection first");
+    const imported=JSON.parse(await file.text());
+    parseImportedLibrary(imported); // verify complete 304-byte sound records
+    if(JSON.stringify(imported)!==pendingLibraryBackup)
+      throw Error("Saved LIBRARY JSON does not exactly match the latest device backup");
+    backedUp=true;
+    $("status").textContent="Saved LIBRARY backup verified. Explicit confirmation is still required before uploading.";
+  });
+});
+$("verify-full-backup").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";if(!file)return;
+  await action(async()=>{
+    if(!device||!pendingFullBackup)throw Error("After connecting or restarting FM1, click Backup complete FM1, then select that newly downloaded JSON here");
+    const imported=JSON.parse(await file.text());
+    wholeBackup=false;backedUp=false;verifiedFullFile=null;
+    validateFullDevice(imported);
+    if(JSON.stringify(imported)!==pendingFullBackup)
+      throw Error("Saved complete FM1 JSON does not exactly match the latest device backup");
+    verifiedFullFile=validateFullDevice(imported);
+    wholeBackup=true;backedUp=true;
+    $("status").textContent="Saved complete FM1 backup verified. Selected-slot and bulk LIBRARY changes require explicit confirmation.";
+  });
+});
+for(const id of ["physical-source","physical-target","user-target"])$(id).addEventListener("change",physicalControls);
+function selectedUserRestore(){
+  const slot=Number($("user-target").value);
+  const source=$("physical-source").value;
+  if(source===""||catalogNeedsPrepare||!slots[Number(source)])throw Error("Prepare and select a complete source sound");
+  const recordBytes=decodeRecord(slots[Number(source)]).recordBytes;
+  return {slot,recordBytes};
+}
+function updateUserImpact(ready){
+  const select=$("user-target"),old=select.value;
+  if(!select.options.length)for(let i=0;i<32;i++){
+    const o=document.createElement("option");o.value=String(i);select.append(o);
+  }
+  if(old!=="")select.value=old;
+  for(const o of select.options){
+    const i=Number(o.value),r=verifiedFullFile?.userPresets[i];
+    o.textContent=String(i+1).padStart(3,"0")+" · "+
+      (verifiedFullFile?(r?decodeRecord(r).name+" (occupied)":"Empty"):"Not inspected");
+  }
+  select.disabled=busy;
+  const button=$("user-restore");button.disabled=true;
+  let msg="Verify a complete FM1 backup and prepare a sound first.";
+  if(verifiedFullFile)try{
+    const {slot,recordBytes}=selectedUserRestore();
+    const plan=planUserRestore(verifiedFullFile,slot,recordBytes);
+    msg="Ready: "+decodeRecord(recordBytes).name+" → USER "+String(slot+1).padStart(3,"0")+
+      " · "+plan.objectIds.length+" storage object(s) · existing sounds unchanged.";
+    button.disabled=!ready;
+  }catch(e){msg="BLOCKED — "+e.message;}
+  $("user-impact").textContent=msg;
+}
+$("user-restore").addEventListener("click",()=>action(async()=>{
+  if(!device||!cap?.writable||!projectCap?.writable||projectCap.canInitialize||!wholeBackup||!verifiedFullFile)
+    throw Error("Initialized update firmware and verified complete backup required");
+  const {slot,recordBytes}=selectedUserRestore(),baseline=verifiedFullFile;
+  planUserRestore(baseline,slot,recordBytes);
+  const label="USER "+String(slot+1).padStart(3,"0");
+  if(!confirm("Restore "+decodeRecord(recordBytes).name+" into empty "+label+
+    "? Keep the complete backup. Do not touch the FM1 controls or disconnect during the transfer."))return;
+  wholeBackup=false;backedUp=false;pendingLibraryBackup=null;pendingFullBackup=null;verifiedFullFile=null;
+  try{
+    const result=await applyVerifiedUserRestore(device.request,baseline,slot,recordBytes,
+      (phase,i,n)=>$("status").textContent=phase+" "+i+"/"+n+" — do not touch FM1 controls.");
+    pendingFullBackup=JSON.stringify(result.after);
+    downloadFile("mashina-full-fm1-after-user-restore.json",result.after);
+    $("status").textContent="SUCCESS — "+label+" verified; all unselected sound and project data unchanged. Save and verify the new backup before further writes.";
+  }catch(e){
+    throw Error("STOP — "+e.message+" Keep original backup; inspect before any further write.");
+  }
+}));
+async function physicalChange(reset){
+  if(!device||!cap?.writable||!projectCap?.writable||projectCap.canInitialize||!wholeBackup||!verifiedFullFile)
+    throw Error("Initialized update firmware and verified complete FM1 backup required");
+  const slot=Number($("physical-target").value);
+  const src=slots[Number($("physical-source").value)];
+  if(!reset&&($("physical-source").value===""||!src||catalogNeedsPrepare))
+    throw Error("Prepare a complete source sound first");
+  const change={slot,recordBytes:reset?null:decodeRecord(src).recordBytes};
+  const baseline=verifiedFullFile,plan=planLibraryChanges(baseline,[change]);
+  if(!plan.length){$("status").textContent="Destination already matches. No writes sent.";return;}
+  const label="LIBRARY "+String(slot+33).padStart(3,"0");
+  if(!confirm((reset?"Restore factory fallback in ":"Write "+decodeRecord(src).name+" to ")+label+
+    "? Only this slot may change. Keep the verified complete backup; do not touch the FM1 until verification finishes."))return;
+  wholeBackup=false;backedUp=false;pendingLibraryBackup=null;pendingFullBackup=null;verifiedFullFile=null;
+  try{
+    const result=await applyVerifiedLibraryChanges(device.request,baseline,plan,
+      (phase,i,n)=>$("status").textContent=phase+" "+i+"/"+n+" — do not touch FM1 controls.");
+    pendingFullBackup=JSON.stringify(result.after);
+    downloadFile("mashina-full-fm1-after-library-change.json",result.after);
+    $("status").textContent="SUCCESS — "+label+" verified; all other full-backup data unchanged. Save the new JSON and verify it before any further write.";
+  }catch(e){
+    throw Error("STOP — "+e.message+" Keep the original backup; inspect before any further write.");
+  }
+}
+$("physical-put").addEventListener("click",()=>action(()=>physicalChange(false)));
+$("physical-reset").addEventListener("click",()=>action(()=>physicalChange(true)));
+function bulkEntries(){
+  return prepared().map(item=>({slot:item.slot,recordBytes:item.recordBytes}));
+}
+function updateBulkImpact(ready){
+  const button=$("upload-device");
+  button.disabled=true;
+  let message="Prepare a pack and verify a complete FM1 backup to preview the batch.";
+  if(catalogNeedsPrepare)message="Factory selection changed — prepare the upload pack first.";
+  else if(verifiedFullFile){
+    try{
+      const entries=bulkEntries();
+      if(!entries.length)message="No prepared sounds. Capture USER or import a pack first.";
+      else{
+        const plan=planLibraryChanges(verifiedFullFile,entries);
+        const labels=plan.map(x=>String(x.slot+33).padStart(3,"0"));
+        message=plan.length?
+          plan.length+" changed slot(s): "+labels.join(", ")+" · "+(entries.length-plan.length)+" already identical · all other slots unchanged.":
+          "All prepared sounds already match the device; no writes needed.";
+        button.disabled=!ready||!plan.length;
+      }
+    }catch(e){message="BATCH BLOCKED — "+e.message+". Remove protected destinations from the prepared pack; no slots will be written.";}
+  }
+  $("bulk-impact").textContent=message;
+}
+$("upload-device").addEventListener("click",()=>action(async()=>{
+  if(!device||!cap?.writable||!projectCap?.writable||projectCap.canInitialize||!wholeBackup||!verifiedFullFile)
+    throw Error("Initialized update firmware and verified complete FM1 backup required");
+  if(catalogNeedsPrepare)throw Error("Prepare the updated factory selection first");
+  const baseline=verifiedFullFile,plan=planLibraryChanges(baseline,bulkEntries());
+  if(!plan.length){$("status").textContent="All prepared slots already match. No writes sent.";return;}
+  const labels=plan.map(x=>String(x.slot+33).padStart(3,"0")+" · "+decodeRecord(x.recordBytes).name);
+  if(!confirm("Upload "+plan.length+" changed LIBRARY slots?\n"+labels.join("\n")+
+    "\nNo other slot will change. Each slot is committed separately. A disconnect may leave a partial batch. Keep the original backup and do not touch FM1 controls until verification completes."))return;
+  wholeBackup=false;backedUp=false;pendingLibraryBackup=null;pendingFullBackup=null;verifiedFullFile=null;
+  try{
+    const result=await applyVerifiedLibraryChanges(device.request,baseline,plan,
+      (phase,i,n)=>$("status").textContent=phase+" "+i+"/"+n+" — do not touch FM1 controls.");
+    pendingFullBackup=JSON.stringify(result.after);
+    downloadFile("mashina-full-fm1-after-library-batch.json",result.after);
+    $("status").textContent="SUCCESS — "+result.changed+" LIBRARY slots verified; all other full-backup data unchanged. Save and verify the new JSON before further writes.";
+  }catch(e){
+    throw Error("STOP — "+e.message+" A batch can be partial. Keep the original backup; inspect before any further write.");
+  }
+}));
+/* Legacy v0.13 snapshot BEFORE destructive clean-break migration. This
+ * uses only the firmware's existing BACKUP LIST/GET read protocol and checks
+ * per-object CRCs. A saved FELU project snapshot is NOT an MPR1 reference
+ * project; it must never be imported into the new project layout. Keep this
+ * archive for a rollback to the matching legacy firmware only. */
+$("backup-legacy").addEventListener("click",()=>action(async()=>{
+  if(!device)throw Error("Connect the FM1 first");
+  const backup=await captureBackup(([cmd,args],options)=>
+    device.request(cmd,args,options),"legacy MASHINA (read-only)",
+    (done,total)=>$("status").textContent=
+      "READ ONLY: backing up original projects, USER and settings "+done+"/"+total);
+  readBackup(backup); // validates every included object's CRC and completeness
+  pendingLegacyBackup=JSON.stringify(backup);
+  verifiedLegacyBackup=false;
+  downloadFile("mashina-original-fm1-before-clean-install.json",backup);
+  $("status").textContent="Original 8-project, USER and settings archive downloaded. "+
+    "Re-import it using Verify saved original backup to confirm the saved bytes. "+
+    "Retain it with the original firmware for rollback; it is NOT an MPR1 project file.";
+}));
+/* Recover curated USER sounds from the ORIGINAL, saved 43-object
+ * archive. The result is a portable list of exact 304-byte binary records,
+ * preserving FM6/drum companions. Never uploads, clears or rewrites an FM1.
+ * Old FUN project snapshots are NOT converted to new MPR1 references. */
+/* A clean emulator state can be generated from the original 43-object JSON
+ * without connecting the FM1. This cannot run on real NOR: the file has
+ * the emulator-only format and no writes of any kind occur here. */
+$("prepare-legacy-emulator").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";if(!file)return;
+  await action(async()=>{
+    const snapshot=freshMpr1EmulatorFromLegacy(JSON.parse(await file.text()));
+    downloadFile("mashina-fresh-mpr1-emulator-with-original-user.json",snapshot);
+    $("status").textContent="Prepared a clean MPR1 emulator snapshot with "+
+      "all validated original USER sounds, 32 factory LIBRARY positions and "+
+      "eight empty A–D projects. This JSON is for the experimental browser "+
+      "emulator ONLY, not a physical FM1 flash/backup or migrated old project. "+
+      "No device connection or writes occurred.";
+  });
+});
+$("extract-legacy-user").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";if(!file)return;
+  await action(async()=>{
+    const parsed=JSON.parse(await file.text());
+    const output=extractLegacyUserPresets(parsed);
+    downloadFile("mashina-original-user-sounds-304.json",output);
+    $("status").textContent="Extracted "+output.patches.length+
+      " complete original USER sounds, including drum/FM6 companions, into offline JSON. "+
+      "No FM1 connection or writes were used. This file is a portable sound pack, "+
+      "not a migrated project or a replacement for the complete original archive.";
+  });
+});
+$("verify-legacy-backup").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";
+  if(!file)return;
+  await action(async()=>{
+    if(!pendingLegacyBackup)throw Error("Create a fresh original backup on this connection first");
+    const imported=JSON.parse(await file.text());
+    const validated=readBackup(imported);
+    if(JSON.stringify(imported)!==pendingLegacyBackup)
+      throw Error("Imported original archive does not byte-match the fresh device backup");
+    verifiedLegacyBackup=true;
+    $("status").textContent="Verified original backup: "+validated.objects.length+
+      " objects, all CRC32-checked and byte-matched to this connection. "+
+      "Old project snapshots must only be restored with compatible old firmware.";
+  });
+});
+$("probe-flash").addEventListener("click",()=>action(async()=>{
+  if(!device)throw new Error("Connect first");
+  const health=await probeFlash(device.request);
+  const audit=auditFlashProbe(health);
+  let fingerprints=null,checksumNote="";
+  try {
+    fingerprints=await captureFlashFingerprints(device.request,
+      (i,n)=>$("status").textContent="READ ONLY: fingerprinting candidate flash sectors "+i+"/"+n);
+    checksumNote=fingerprints.complete?
+      "All 53 active-state sectors were CRC32-fingerprinted without writing flash.":
+      "Some sectors were unreadable; NO writes are permitted.";
+  }catch(error){
+    checksumNote="Optional CRC32 fingerprint unavailable: "+error.message+
+      ". The physical flash readiness decision remains BLOCKED.";
+  }
+  let patternReview=null;
+  if(fingerprints?.complete) {
+    try {
+      patternReview=analyzeFlashFingerprints({
+        format:"mashina-flash-diagnostic",version:2,fingerprints
+      });
+    } catch(error) {
+      checksumNote+=" Offline pattern analysis unavailable: "+error.message;
+    }
+  }
+  let cleanLayoutPreflight=null,preflightNote="";
+  try {
+    cleanLayoutPreflight=await captureCleanLayoutPreflight(device.request,
+      (i,n)=>$("status").textContent=
+        "READ ONLY: checking committed headers, payloads and types "+i+"/"+n);
+    preflightNote=cleanLayoutPreflight.allowedContent
+      ? "All 53 sectors contain erased data or source-validated retired records. Physical writes remain BLOCKED."
+      : "Exact preflight found foreign/corrupt/new-format content: initialization MUST refuse.";
+  } catch(error) {
+    preflightNote="Exact per-sector preflight unavailable: "+error.message+
+      ". Formatting remains BLOCKED.";
+  }
+  downloadFile("mashina-flash-diagnostic.json",{
+    format:"mashina-flash-diagnostic",version:2,
+    created:new Date().toISOString(),
+    projects:health.projects,library:health.library,
+    unknown:health.unknown,
+    canInitializeProjects:health.canInitializeProjects,
+    libraryAllBlank:health.libraryAllBlank,
+    audit,fingerprints,
+    fingerprintAnalysis:patternReview,
+    fingerprintNote:checksumNote,
+    cleanLayoutPreflight,preflightNote
+  });
+  $("status").textContent=
+    "PHYSICAL WRITES BLOCKED — read-only probe does not prove sector ownership.\n"+
+    "PROJECT FLASH (16 paired banks): "+audit.projectBanks.map(x=>
+      `P${x.project}:${x.sections}=${x.status}`).join(" · ")+"\n"+
+    "LIBRARY FLASH (4 paired banks): "+audit.libraryBanks.map(x=>
+      `slots ${x.slotStart}–${x.slotEnd}: ${x.status}`).join(" · ")+"\n"+
+    audit.messages.join("\n")+"\n"+
+    checksumNote+"\n"+
+    preflightNote+"\n"+
+    (cleanLayoutPreflight?cleanLayoutPreflight.counts.map(x=>x.name+": "+x.count).join(" · ")+"\n":"")+
+    (patternReview?patternReview.messages.join("\n")+"\n":"")+
+    "Saved mashina-flash-diagnostic.json with CRC fingerprints AND exact 53-sector preflight where supported. This remains a read-only diagnostic; no physical writes occurred.";
+}));
+let flashBefore=null,flashAfter=null;
+function flashCompareStatus(message){$("flash-compare-status").textContent=message;}
+for(const [id,which] of [["flash-compare-before","before"],["flash-compare-after","after"]]){
+  $(id).addEventListener("change",async e=>{
+    const file=e.target.files?.[0];e.target.value="";
+    if(!file)return;
+    try{
+      const data=JSON.parse(await file.text());
+      if(data?.format!=="mashina-flash-diagnostic"||data.version!==2||
+         data.audit?.decision!=="PHYSICAL_WRITES_BLOCKED"||
+         data.fingerprints?.complete!==true)
+        throw Error("Expected a complete version-2 read-only MASHINA diagnostic, not an emulator or device-restore JSON");
+      if(which==="before")flashBefore={file:file.name,data};
+      else flashAfter={file:file.name,data};
+      $("flash-compare-run").disabled=!(flashBefore&&flashAfter);
+      flashCompareStatus("Loaded "+file.name+" as "+which+". "+
+        (flashBefore&&flashAfter?"Both reports are ready for offline CRC comparison.":"Load the other report next."));
+    }catch(error){
+      flashCompareStatus("Rejected "+file.name+": "+error.message);
+    }
+  });
+}
+$("flash-compare-run").addEventListener("click",()=>{
+  if(!flashBefore||!flashAfter)return;
+  try{
+    const result=compareFlashFingerprints(flashBefore.data.fingerprints,flashAfter.data.fingerprints);
+    const labels=result.changed.map(x=>"0x"+x.address.toString(16).toUpperCase()+
+      " ("+x.before+" → "+x.after+")");
+    flashCompareStatus(result.same?
+      "All compared sector CRC32 fingerprints match. This does NOT establish that vendor firmware update/recovery owns or preserves the flash safely; physical writes remain BLOCKED.":
+      "WARNING: "+labels.length+" sectors changed: "+labels.join(", ")+
+      ". Stop experimental flash work and investigate. Physical writes remain BLOCKED.");
+    downloadFile("mashina-flash-fingerprint-comparison.json",{
+      format:"mashina-flash-fingerprint-comparison",version:1,
+      before:flashBefore.file,after:flashAfter.file,
+      created:new Date().toISOString(),
+      ...result,physicalWritesAllowed:false
+    });
+  }catch(error){
+    flashCompareStatus("Comparison refused: "+error.message+". Physical writes remain BLOCKED.");
+  }
+});
+let emuInspection=null,emuOriginalFlash=null,emuSnapshotSources=[],emuUserSources=[],emuFactorySources=[];
+let emuSourceLabel="",emuPending=new Map(),emuPendingRefs=new Map();
+const emuSetText=(id,value)=>$(id).textContent=value;
+function emuRefreshSource(){
+  const type=$("emu-source-type").value;
+  const items=type==="factory"?emuFactorySources:type==="user"?emuUserSources:emuSnapshotSources;
+  const sel=$("emu-source-select");sel.replaceChildren();
+  for(const item of items){
+    const opt=document.createElement("option");
+    opt.value=item.id;opt.textContent=item.id+" · "+item.name+
+      " · "+(engineLabels.get(item.engine)||item.engine)+(item.available?"":" (needs kit records)");
+    opt.disabled=!item.available;
+    sel.append(opt);
+  }
+  const first=items.find(x=>x.available);
+  if(first)sel.value=first.id;
+  emuUpdateEditor();
+}
+function emuRefLabel(slot){
+  const places=emuInspection?inspectUsage(emuInspection.projects).usage[slot-1]:[];
+  return places?.length?places.map(x=>"P"+x.project+":"+x.section+"/T"+x.track).join(", "):"—";
+}
+function emuUpdateEditor(){
+  const ready=!!emuInspection&&!!emuOriginalFlash;
+  const destType=$("emu-target-type").value;
+  const target=$("emu-target-select"),previous=target.value;
+  target.replaceChildren();
+  if(ready)for(const item of destType==="user"?emuInspection.users:emuInspection.library){
+    const o=document.createElement("option");
+    o.value=String(item.slot);
+    const proposed=emuPending.get(destType+item.slot);
+    o.textContent=String(item.slot).padStart(3,"0")+" · "+
+      (item.name||(destType==="user"?"Empty":"Factory default"))+
+      (proposed?" (queued)":"");
+    target.append(o);
+  }
+  if([...target.options].some(o=>o.value===previous))target.value=previous;
+  const sourceType=$("emu-source-type").value;
+  const sources=sourceType==="factory"?emuFactorySources:sourceType==="user"?emuUserSources:emuSnapshotSources;
+  const selected=sources.find(x=>x.id===$("emu-source-select").value);
+  $("emu-stage").disabled=!ready||!selected?.available;
+  $("emu-clear-target").disabled=!ready;
+  $("emu-clear-target").textContent=destType==="user"?"Queue empty USER slot":"Queue factory fallback";
+  $("emu-reset-pending").disabled=!(emuPending.size||emuPendingRefs.size);
+  $("emu-export-patched").disabled=!ready||!(emuPending.size||emuPendingRefs.size);
+  const body=$("emu-pending");body.replaceChildren();
+  for(const [key,edit] of [...emuPending].sort((a,b)=>
+    a[1].kind.localeCompare(b[1].kind)||a[1].slot-b[1].slot)){
+    const row=document.createElement("tr");
+    const prior=(edit.kind==="user"?emuInspection.users:emuInspection.library)[
+      edit.slot-(edit.kind==="user"?1:33)];
+    const fields=[(edit.kind==="user"?"USER ":"LIBRARY ")+String(edit.slot).padStart(3,"0"),
+      prior.name||"Empty",edit.recordBytes===null?
+      (edit.kind==="user"?"Empty":"Factory default"):edit.name,emuRefLabel(edit.slot)];
+    fields.forEach((value,i)=>{
+      const td=document.createElement("td");td.textContent=value;
+      if(i===0)td.className="num";if(i===3)td.className="refs";
+      row.append(td);
+    });
+    const action=document.createElement("td"),remove=document.createElement("button");
+    remove.textContent="Remove";remove.addEventListener("click",()=>{
+      emuPending.delete(key);emuUpdateEditor();
+    });
+    action.append(remove);row.append(action);body.append(row);
+  }
+  emuRefreshProjectControls();
+  emuSetText("emu-impact",ready?
+    emuPending.size+" destination(s) queued. Shared project references remain unchanged, so every project track using a replaced slot will hear the new sound. Original JSON is never overwritten.":
+    "Import a target emulator JSON above to enable staging.");
+}
+$("emu-source-type").addEventListener("change",emuRefreshSource);
+$("emu-source-select").addEventListener("change",emuUpdateEditor);
+$("emu-target-type").addEventListener("change",emuUpdateEditor);
+$("emu-stage").addEventListener("click",()=>{
+  if(!emuInspection||!emuOriginalFlash)return;
+  const type=$("emu-source-type").value;
+  const items=type==="factory"?emuFactorySources:type==="user"?emuUserSources:emuSnapshotSources;
+  const source=items.find(x=>x.id===$("emu-source-select").value);
+  const slot=Number($("emu-target-select").value);
+  const kind=$("emu-target-type").value;
+  const low=kind==="user"?1:33,high=kind==="user"?32:32+emuInspection.library.length;
+  if(!source?.available||!Number.isInteger(slot)||slot<low||slot>high)return;
+  const ref=emuRefLabel(slot);
+  emuPending.set(kind+slot,{kind,slot,recordBytes:source.recordBytes.slice(),name:source.name});
+  emuUpdateEditor();
+  emuSetText("emu-edit-status","Queued "+source.name+" → "+kind.toUpperCase()+" "+
+    String(slot).padStart(3,"0")+". Affected project tracks: "+ref+
+    ". No browser/USB writes have occurred.");
+});
+$("emu-clear-target").addEventListener("click",()=>{
+  if(!emuInspection||!emuOriginalFlash)return;
+  const slot=Number($("emu-target-select").value);
+  const kind=$("emu-target-type").value;
+  const low=kind==="user"?1:33,high=kind==="user"?32:32+emuInspection.library.length;
+  if(!Number.isInteger(slot)||slot<low||slot>high)return;
+  emuPending.set(kind+slot,{kind,slot,recordBytes:null,
+    name:kind==="user"?"Empty":"Factory default"});
+  emuUpdateEditor();
+  emuSetText("emu-edit-status","Queued "+kind.toUpperCase()+" "+slot+
+    " for "+(kind==="user"?"emptying":"factory fallback")+
+    ". Project references continue to point to the slot; review its project usage above.");
+});
+$("emu-reset-pending").addEventListener("click",()=>{
+  emuPending.clear();emuPendingRefs.clear();emuUpdateEditor();
+  emuSetText("emu-edit-status","Discarded all queued edits; original backups remain untouched.");
+});
+$("emu-export-patched").addEventListener("click",()=>{
+  if(!emuOriginalFlash||!(emuPending.size||emuPendingRefs.size))return;
+  try{
+    const edits=[...emuPending.values()];
+    const library=edits.filter(x=>x.kind==="library").map(x=>({slot:x.slot,recordBytes:x.recordBytes}));
+    const users=edits.filter(x=>x.kind==="user").map(x=>({slot:x.slot,recordBytes:x.recordBytes}));
+    let current=emuOriginalFlash;
+    if(library.length)current=editEmulatorLibrarySnapshot(current,library).snapshot;
+    if(users.length)current=editEmulatorUserSnapshot(current,users).snapshot;
+    if(emuPendingRefs.size)current=editEmulatorProjectReferences(current,[...emuPendingRefs.values()]).snapshot;
+    // Last full pass confirms all preset slots and 32 project sections remain parseable.
+    inspectEmulatorFlash(current);
+    const out=typeof current==="string"?JSON.parse(current):current;
+    downloadFile("mashina-emulator-selective-restore.json",out);
+    emuSetText("emu-edit-status","Exported a verified complete emulator JSON with "+
+      library.length+" LIBRARY and "+users.length+
+      " USER slot changes and "+emuPendingRefs.size+" project track reference changes. First import it in the emulator's isolated session and test sounds and projects. Neither original backup nor saved browser data was overwritten.");
+  }catch(error){
+    emuSetText("emu-edit-status","Export refused: "+error.message+". No data was changed.");
+  }
+});
+$("emu-source-file").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";
+  if(!file)return;
+  try{
+    const raw=await file.text();
+    const sources=snapshotSourceRecords(raw);
+    const userSources=userSourceRecords(raw);
+    emuSnapshotSources=sources;emuUserSources=userSources;emuSourceLabel=file.name;
+    emuSetText("emu-source-info",file.name+": "+sources.length+" saved LIBRARY overrides + "+
+      userSources.filter(x=>x.available).length+"/"+userSources.length+" complete USER sounds available as copy sources.");
+    emuRefreshSource();
+  }catch(error){
+    emuSetText("emu-source-info","Could not read "+file.name+": "+error.message+". Previous source retained.");
+  }
+});
+function emuProjectRefLabel(ref){
+  if(ref===255)return "UNASSIGNED";
+  if(ref<32){
+    const u=emuInspection?.users[ref];
+    const staged=emuPending.get("user"+(ref+1));
+    return "USER "+String(ref+1).padStart(3,"0")+" · "+(staged?
+      staged.recordBytes===null?"EMPTY (queued)":staged.name:(u?.name||"EMPTY"));
+  }
+  const lib=emuInspection?.library[ref-32];
+  const staged=emuPending.get("library"+(ref+1));
+  return "LIBRARY "+String(ref+1).padStart(3,"0")+" · "+(staged?
+    staged.recordBytes===null?"Factory default":staged.name:(lib?.name||"Factory default"));
+}
+function emuRefreshProjectControls(){
+  const position=$("emu-project-position"),oldPosition=position.value;
+  position.replaceChildren();
+  if(emuInspection)for(let pos=0;pos<32;pos++){
+    const record=emuInspection.projects.sections[pos];
+    if(record===null)continue;
+    const option=document.createElement("option");
+    option.value=String(pos);
+    option.textContent="Project "+(Math.floor(pos/4)+1)+" · "+"ABCD"[pos%4];
+    position.append(option);
+  }
+  if([...position.options].some(o=>o.value===oldPosition))position.value=oldPosition;
+  const ref=$("emu-project-ref"),prior=ref.value;ref.replaceChildren();
+  for(let value=255;value<256+32+(emuInspection?.library.length??32);value++){
+    const n=value===255?255:value-256;
+    const option=document.createElement("option");
+    option.value=String(n);option.textContent=emuProjectRefLabel(n);
+    if(n<32){
+      const saved=emuInspection?.users[n]?.status==="saved";
+      const proposed=emuPending.get("user"+(n+1));
+      option.disabled=!((proposed&&proposed.recordBytes!==null)||(!proposed&&saved));
+    }
+    ref.append(option);
+  }
+  if([...ref.options].some(o=>o.value===prior&&!o.disabled))ref.value=prior;
+  const pos=Number(position.value),track=Number($("emu-project-track").value);
+  const record=emuInspection?.projects.sections[pos];
+  if(record){
+    const info=restoreProjectsBackup(emuInspection.projects);
+    const bytes=info[pos];
+    const decoded=bytes?decodeProject(bytes):null;
+    if(decoded&&!emuPendingRefs.has(pos+":"+track)){
+      const current=String(decoded.refs[track-1]);
+      if([...ref.options].some(o=>o.value===current&&!o.disabled))ref.value=current;
+    }
+  }
+  $("emu-project-stage").disabled=!record||![...ref.options].some(o=>o.value===ref.value&&!o.disabled);
+  const body=$("emu-project-pending");body.replaceChildren();
+  for(const [key,change] of [...emuPendingRefs].sort((a,b)=>
+    a[1].project-b[1].project||"ABCD".indexOf(a[1].section)-"ABCD".indexOf(b[1].section)||a[1].track-b[1].track)){
+    const pos=(change.project-1)*4+"ABCD".indexOf(change.section);
+    const old=decodeProject(emuInspection.projects.sections[pos]).refs[change.track-1];
+    const row=document.createElement("tr");
+    ["P"+change.project+":"+change.section,"T"+change.track,
+      emuProjectRefLabel(old),emuProjectRefLabel(change.reference)].forEach((value,i)=>{
+      const td=document.createElement("td");td.textContent=value;
+      if(i===0)td.className="num";row.append(td);
+    });
+    const cell=document.createElement("td"),button=document.createElement("button");
+    button.textContent="Remove";button.addEventListener("click",()=>{
+      emuPendingRefs.delete(key);emuUpdateEditor();
+    });cell.append(button);row.append(cell);body.append(row);
+  }
+}
+$("emu-project-position").addEventListener("change",emuRefreshProjectControls);
+$("emu-project-track").addEventListener("change",emuRefreshProjectControls);
+$("emu-project-ref").addEventListener("change",()=>{
+  const ref=$("emu-project-ref");
+  $("emu-project-stage").disabled=!emuInspection||
+    ![...ref.options].some(o=>o.value===ref.value&&!o.disabled);
+});
+$("emu-project-stage").addEventListener("click",()=>{
+  if(!emuInspection)return;
+  const pos=Number($("emu-project-position").value);
+  const track=Number($("emu-project-track").value);
+  const reference=Number($("emu-project-ref").value);
+  if(!Number.isInteger(pos)||pos<0||pos>=32||!emuInspection.projects.sections[pos]||
+     !Number.isInteger(track)||track<1||track>6||
+     !Number.isInteger(reference)||(reference!==255&&(reference<0||reference>=32+emuInspection.library.length)))return;
+  const change={project:Math.floor(pos/4)+1,section:"ABCD"[pos%4],track,reference};
+  emuPendingRefs.set(pos+":"+track,change);
+  emuUpdateEditor();
+  emuSetText("emu-edit-status","Queued Project "+change.project+":"+change.section+
+    " Track "+change.track+" → "+emuProjectRefLabel(reference)+
+    ". Existing section settings, sounds and original backup remain untouched.");
+});
+function inspectSnapshotTable(id,entries,view,group) {
+  const body=$(id);body.replaceChildren();
+  for(const item of entries){
+    const used=view.usage[item.slot-1];
+    const row=document.createElement("tr");
+    const cells=[
+      String(item.slot).padStart(3,"0"),
+      item.name||(item.status==="empty"?"EMPTY":"—"),
+      item.engine===null?"—":engineLabels.get(item.engine)||String(item.engine),
+      item.status==="factory"?"Factory default":item.status==="overridden"?"Custom override":item.status==="saved"?"USER saved":"Empty",
+      used.length?used.map(x=>"P"+x.project+":"+x.section+"/T"+x.track).join(", "):"—"
+    ];
+    cells.forEach((value,i)=>{
+      const td=document.createElement("td");
+      td.textContent=value;
+      if(i===0)td.className="num";
+      if(i===1)td.className="name";
+      if(i===4)td.className="refs";
+      row.append(td);
+    });
+    body.append(row);
+  }
+}
+function showEmulatorSnapshot(snapshot,filename){
+  const view=inspectProjectReferences(snapshot.projects);
+  inspectSnapshotTable("emu-users",snapshot.users,view,"USER");
+  inspectSnapshotTable("emu-library",snapshot.library,view,"LIBRARY");
+  const projectBody=$("emu-projects");projectBody.replaceChildren();
+  for(const section of view.sections){
+    const row=document.createElement("tr");
+    const cells=[
+      String(section.project),section.section,section.name||"—",
+      section.empty?"EMPTY":section.tracks.map(t=>"T"+t.track+": "+t.label).join(" · ")
+    ];
+    cells.forEach((value,i)=>{
+      const td=document.createElement("td");td.textContent=value;
+      if(i===3)td.className="refs";row.append(td);
+    });
+    projectBody.append(row);
+  }
+  const nuser=snapshot.users.filter(x=>x.status==="saved").length;
+  const nlib=snapshot.library.filter(x=>x.status==="overridden").length;
+  const np=view.sections.filter(x=>!x.empty).length;
+  $("emu-summary").textContent=filename+" · "+nuser+"/32 USER saved · "+nlib+"/"+snapshot.library.length+" LIBRARY overrides ("+
+    (snapshot.library.length-nlib)+" factory defaults) · "+np+"/32 project sections · "+snapshot.sectorCount+" flash sectors";
+}
+$("inspect-emu").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];
+  e.target.value="";
+  if(!file)return;
+  const status=$("emu-import-status");
+  status.textContent="Reading "+file.name+"...";
+  try{
+    const snapshotFile=await file.text();
+    const snapshot=inspectEmulatorFlash(snapshotFile);
+    // Factory fallback names are not in NOR: resolve separately from the
+    // exact, fingerprint-validated 107-preset catalog bundled with this page.
+    // Refuse to guess factory identities if the source is unavailable.
+    let next=snapshot,factoryNote="";
+    try {
+      const reply=await fetch("./factory-presets-from-code.json",{cache:"no-store"});
+      if(!reply.ok)throw Error("HTTP "+reply.status);
+      next=resolveFactoryFallbacks(snapshot,await reply.json());
+    }catch(error) {
+      factoryNote=" Factory names unavailable ("+(error?.message||String(error))+"); flash records still inspected.";
+    }
+    showEmulatorSnapshot(next,file.name);
+    emuInspection=next;emuOriginalFlash=snapshotFile;
+    if(!emuSourceLabel){
+      emuSnapshotSources=snapshotSourceRecords(snapshotFile);
+      emuUserSources=userSourceRecords(snapshotFile);
+      emuSetText("emu-source-info","Using inspected target JSON as sound source. Import a second snapshot to switch sources.");
+    }
+    emuPending.clear();emuPendingRefs.clear();emuRefreshSource();
+    $("export-emu-projects").disabled=false;
+    $("export-emu-library").disabled=!next.library.some(x=>x.status==="overridden");
+    status.textContent="Loaded "+file.name+" successfully. Saved preset data came from JSON; factory default labels come from the protected firmware catalog."+factoryNote+" Emulator and FM1 are untouched.";
+    status.style.color="#8bd698";
+  }catch(error){
+    status.textContent="Could not inspect "+file.name+": "+(error?.message||String(error))+". No existing data changed.";
+    status.style.color="#ffb477";
+  }
+});
+$("export-emu-projects").addEventListener("click",()=>{
+  if(!emuInspection)return;
+  downloadFile("mashina-emulator-projects-8x4.json",emuInspection.projects);
+});
+$("export-emu-library").addEventListener("click",()=>{
+  if(!emuInspection)return;
+  const patches=emuInspection.library.filter(p=>p.status==="overridden")
+    .map(p=>({slot:p.slot-33,recordBytes:p.recordBytes}));
+  downloadFile("mashina-emulator-library-overrides.json",{patches});
+});
+$("preview-projects").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";if(!file)return;
+  try{
+    showProjects(JSON.parse(await file.text()));
+    $("status").textContent="Loaded offline project reference map from "+file.name+"; FM1 unchanged.";
+  }catch(err){$("status").textContent="Project preview rejected: "+err.message;}
+});
+$("view-projects").addEventListener("click",()=>action(async()=>{
+  if(!device||!projectCap)throw new Error("Connect an MPR1-compatible FM1 first.");
+  const file=await captureProjectsOnly(device.request,device.name,
+    (phase,i,n)=>$("status").textContent=phase+": "+i+"/"+n+"...");
+  showProjects(file);
+  $("status").textContent="Read and inspected all 32 project sections; no device writes.";
+}));
+$("backup-projects").addEventListener("click",()=>action(async()=>{
+  if(!device||!projectCap)throw new Error("MPR1 project protocol unavailable");
+  const file=await captureProjectsOnly(device.request,device.name,
+    (phase,i,n)=>$("status").textContent=`${phase}: ${i}/${n} bytes...`);
+  downloadFile("mashina-projects-8x4.json",file);
+  showProjects(file);
+  $("status").textContent="Saved all 8 projects, sections A–D, as compact reference records.";
+}));
+$("backup-full").addEventListener("click",()=>action(async()=>{
+  if(!device||!projectCap)throw new Error("MPR1 project protocol unavailable");
+  wholeBackup=false;backedUp=false;verifiedFullFile=null;pendingFullBackup=null;pendingLibraryBackup=null;
+  const file=await captureFullDevice(device.request,device.name,
+    (phase,i,n)=>$("status").textContent=`${phase}: ${i}/${n}...`);
+  downloadFile("mashina-full-fm1-backup.json",file);
+  showProjects(projectsBackup(file.projects.map(raw=>raw===null?null:{recordBytes:raw})));
+  pendingFullBackup=JSON.stringify(file);
+  wholeBackup=false;
+  // A full backup can authorize both complete restores and LIBRARY uploads,
+  // but only after independently verifying its saved JSON file.
+  backedUp=false;
+  $("status").textContent="Complete FM1 backup download started. Re-import the saved JSON using Verify saved complete backup before enabling any restore.";
+}));
+$("restore-projects").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";if(!file)return;
+  await action(async()=>{
+    if(!PHYSICAL_WRITES_APPROVED)throw new Error("Physical project writes remain locked pending hardware safety approval");
+    if(!device||!projectCap?.writable||!wholeBackup)
+      throw new Error("Make a complete offline FM1 backup and connect write-enabled MPR1 firmware first");
+    const parsed=JSON.parse(await file.text());
+    const sections=restoreProjectsBackup(parsed); // validate everything before confirmation
+    if(!confirm(`Replace all 32 project sections from ${file.name}? This changes projects A–D in all 8 projects, including clearing empty slots. Presets are not changed. Keep your previous full FM1 backup.`))return;
+    // A partial restore changes the target even when an exception is thrown.
+    wholeBackup=false;backedUp=false;
+    pendingFullBackup=null;pendingLibraryBackup=null;
+    const result=await restoreProjectsOnly(device.request,parsed,
+      (phase,i,n)=>$("status").textContent=`${phase}: ${i}/${n}...`);
+    $("status").textContent=`Restored ${result.restored} sections, including empty slots. Export another complete FM1 backup now.`;
+  });
+});
+$("restore-full").addEventListener("change",async e=>{
+  const file=e.target.files?.[0];e.target.value="";if(!file)return;
+  await action(async()=>{
+    if(!PHYSICAL_WRITES_APPROVED)throw new Error("Physical full-device restore remains locked pending hardware safety approval");
+    if(!device||!cap?.writable||!projectCap?.writable||!wholeBackup)
+      throw new Error("Make a complete offline backup of the target FM1 and connect write-enabled firmware first");
+    const parsed=validateFullDevice(JSON.parse(await file.text()));
+    if(!confirm(`Restore ALL USER presets, LIBRARY sounds, 8 projects × A–D, current performance and device settings from ${file.name}? Existing data will be replaced. Retain your backup in case the connection fails.`))return;
+    wholeBackup=false;backedUp=false;
+    pendingFullBackup=null;pendingLibraryBackup=null;
+    const result=await restoreFullDevice(device.request,parsed,
+      (phase,i,n)=>$("status").textContent=`${phase}: ${i}/${n}...`);
+    $("status").textContent=`Verified ${result.restoredProjects} project sections and all 32 LIBRARY slots. Device settings and USER sounds restored. Export a new full backup now.`;
+  });
+});
+connectionStatus();
+render();
+renderCatalog();
+(async()=>{
+  try{
+    const res=await fetch("./factory-presets-from-code.json",{cache:"no-store"});
+    if(!res.ok)throw Error("Catalog HTTP "+res.status);
+    const master=await res.json();
+    let kits=null;
+    try {
+      const k=await fetch("./factory-drum-records.json",{cache:"no-store"});
+      if(k.ok)kits=await k.json();
+    }catch {}
+    emuFactorySources=factorySourceRecords(master,kits);
+    emuRefreshSource();
+  }catch(error){
+    emuSetText("emu-edit-status","Factory copy sources unavailable: "+error.message+
+      ". Existing emulator snapshot inspection remains available.");
+  }
+})();
+
+</script>
+</body>
+</html>

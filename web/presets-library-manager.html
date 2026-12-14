@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MASHINA · Web Library</title>
+<style>
+:root{color-scheme:dark;--bg:#121212;--panel:#1c1c1c;--line:#383838;--muted:#b6b6b6;--orange:#ff9900}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#eee;font:13px/1.35 system-ui,sans-serif}
+main{max-width:1920px;margin:auto;padding:12px 16px 8px;display:grid;grid-template-columns:minmax(132px,170px) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;min-height:100dvh}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:27px;line-height:1;letter-spacing:.055em;margin:0;color:var(--orange)}
+header small{display:block;color:#ddd;letter-spacing:.13em;font-weight:600;font-size:10px;margin-top:4px}
+h2{font-size:20px;margin:0;line-height:1.2}h3{font-size:13px;margin:0 0 8px;color:#eee}
+p{margin:4px 0 8px;color:var(--muted)}a{color:var(--orange)}
+nav{grid-column:1;grid-row:3;display:flex;flex-direction:column;gap:5px;align-self:start;border-right:1px solid var(--line);padding-right:10px}
+button,select,input{font:inherit}
+button,select{color:#eee;background:#272727;border:1px solid #555;border-radius:4px;padding:6px 9px;min-height:30px}
+button:not(:disabled){cursor:pointer}button:disabled{opacity:.42}
+button.primary{background:var(--orange);color:#171717;border-color:var(--orange);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+nav button{text-align:left;border:1px solid transparent;background:none;border-left:3px solid transparent;letter-spacing:.045em;font-weight:700;padding:10px 7px}
+nav button[aria-selected=true]{color:var(--orange);border-left-color:var(--orange);background:#26221c}
+section[id^=tab-]{grid-column:2;grid-row:3;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
+.section-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.section-head p{margin:0;font-size:12px}
+.panel{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:10px;min-width:0;min-height:0}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row label,.field{display:flex;gap:3px;flex-direction:column;color:var(--muted);font-size:12px;min-width:0}
+.status{grid-column:1/-1;background:#202020;border:1px solid #444;border-radius:5px;padding:6px 10px;min-height:32px;max-height:54px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.status[data-state=error]{border-color:#df694d;color:#ffb49e}.status[data-state=ok]{border-color:#999}
+.muted{color:var(--muted)}.accent{color:var(--orange)}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,318px);gap:10px;min-height:0;flex:1}
+.slot-panel{display:flex;flex-direction:column;min-height:0}
+.slot-panel h3{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.dual-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-height:0;align-items:start}
+.scroll{overflow:auto;min-height:0;max-height:100%;border:1px solid #333;border-radius:3px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+th,td{text-align:left;padding:4px 5px;border-bottom:1px solid #333;vertical-align:middle;height:25px}
+th{color:var(--muted);position:sticky;top:0;background:#252525;z-index:1;font-weight:600}
+td:first-child{font-variant-numeric:tabular-nums;color:var(--orange)}
+tr:nth-child(even){background:#222}tbody tr:last-child td{border-bottom:0}
+.slots th:first-child{width:42px}.slots th:nth-child(2){width:46%}
+.projects{width:100%;max-width:100%;min-width:0}
+.projects th,.projects td{min-width:0;padding-inline:4px;overflow-wrap:anywhere}
+.projects th:first-child{width:56px}
+.projects th:nth-child(3){width:30%}
+.projects th:last-child{width:62px;text-align:center}
+.projects td:last-child{text-align:center}
+.projects th{white-space:normal}
+#tab-projects .dual-tables>.scroll{min-width:0;overflow-x:hidden}
+.projects .cell-text{max-width:100%}
+.cell-text{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:16px}
+.cell-text:focus-visible{outline:1px solid var(--orange);white-space:normal;overflow-wrap:anywhere}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.source-panel{flex:none}
+.source-panel .field{margin-bottom:7px}
+.source-panel select{width:100%}
+.source-panel .row button{flex:1 1 auto}
+.queue-panel{display:flex;flex-direction:column;gap:5px;flex:1;min-height:0}
+.queue-panel h3{margin-bottom:0}
+.queue-list{overflow:auto;min-height:35px;flex:1;max-height:250px;background:#171717;border:1px solid #333;border-radius:3px;padding:6px;color:var(--muted)}
+.queue-list .row{justify-content:space-between;flex-wrap:nowrap;padding:3px 0;border-bottom:1px solid #333;color:#eee}
+.queue-list .row span{min-width:0;overflow-wrap:anywhere}
+.queue-list button{font-size:11px;min-height:24px;padding:2px 5px}
+.impact{overflow:auto;max-height:100px;overflow-wrap:anywhere;margin:2px 0}
+.queue-actions{margin-top:auto}
+.queue-actions .primary{flex:1}
+select,input[type=file]{max-width:100%;min-width:0}
+input[type=file]{font-size:12px;color:var(--muted)}
+input::file-selector-button{font:inherit;background:#2b2b2b;color:#eee;border:1px solid #555;border-radius:3px;padding:4px 7px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--orange);margin:0 3px;vertical-align:middle}
+[hidden]{display:none!important}
+.fine{font-size:11px;color:var(--muted)}.warn{color:#ffba79}
+.backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.backup-grid .panel{padding:14px}.backup-grid .field{margin:10px 0}.backup-grid .row{margin:8px 0}
+.backup-grid .advanced{grid-column:1/-1}
+footer{grid-column:1/-1;color:var(--muted);font-size:11px;border-top:1px solid #333;padding-top:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}#write-state{border-left:1px solid #555;padding-left:8px;font-size:12px}#write-state[data-ready=true]{color:var(--orange);font-weight:600}
+dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:22px;border:1px solid #666;border-radius:9px;background:#202020;color:#eee;box-shadow:0 18px 80px #0009}
+dialog::backdrop{background:rgba(0,0,0,.74)}
+dialog h2{font-size:21px;margin:0 0 14px;color:var(--orange)}
+.op-message{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;color:#eee}
+.op-progress{width:100%;height:10px;accent-color:var(--orange);display:block;margin:10px 0}
+.op-detail{color:var(--muted);font-size:12px}
+.op-warning{border-top:1px solid #444;margin-top:16px;padding-top:12px;color:#ffba79;font-size:13px}
+.op-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#confirmation,#collection-save-dialog{border-color:#96631f}
+.slot-panel td:has(button[data-rename]){position:relative;padding-right:25px}
+.slot-panel td>button[data-rename]{position:absolute;right:2px;top:50%;transform:translateY(-50%);min-height:18px;font-size:12px;padding:0 3px;background:transparent;border:0;color:var(--muted)}
+.slot-panel td>button[data-rename]:hover{color:var(--orange)}
+#collection-filename{width:100%;min-height:36px;padding:8px 10px;font:inherit;color:#eee;background:#151515;border:1px solid #666;border-radius:4px}
+#collection-filename-error{color:#ffba79;min-height:1.4em;margin:5px 0;font-size:12px}
+#confirm-choice{width:100%;margin-top:10px;color:#eee;background:#151515;border:1px solid #666;border-radius:4px;min-height:36px;padding:7px 10px;font:inherit}
+#confirm-summary{font-size:12px;color:#ccc;white-space:pre-wrap;overflow-wrap:anywhere;max-height:28dvh;overflow:auto;padding:8px;background:#171717;border:1px solid #393939;border-radius:4px}
+#confirm-message{white-space:pre-wrap;overflow-wrap:anywhere}
+#confirm-accept,#confirm-cancel{min-width:92px;font-weight:700}
+dialog[data-state=error]{border-color:#df694d}dialog[data-state=error] h2{color:#ffb49e}
+@media(min-width:1180px) and (min-height:660px){
+ main{height:100dvh;min-height:0}
+ .dual-tables{flex:1}
+ .side{overflow:auto;overscroll-behavior:contain;display:grid;grid-template-rows:auto minmax(0,1fr);align-items:stretch}
+ .workspace{grid-template-columns:minmax(0,1fr) minmax(350px,382px)}
+ .source-panel{padding:8px}
+ .source-panel h3{margin-bottom:5px}
+ .source-panel .field{margin:0 0 4px;gap:2px}
+ .source-panel .row{gap:4px;margin-bottom:4px}
+ .source-panel button,.source-panel select{font-size:12px;min-height:27px;padding:4px 6px}
+ .queue-panel{padding:8px;gap:4px;overflow:hidden}
+ .queue-panel>p{margin:0}
+ .queue-list{min-height:24px;max-height:none;flex:1 1 24px}
+ .queue-actions{flex:none}
+ .queue-actions button{font-size:12px;padding:4px 6px;min-height:28px}
+ .impact{flex:0 1 auto;min-height:0;max-height:64px}
+ #tab-projects .side{grid-template-rows:auto auto;align-content:start}
+ .slot-panel{overflow:hidden}
+ .dual-tables>.scroll{max-height:100%}
+}
+@media(max-width:1179px){
+ main{display:flex;flex-direction:column;min-height:100dvh;padding:12px}
+ nav{display:flex;flex-direction:row;border-right:0;border-bottom:1px solid var(--line);padding:0;align-self:stretch}
+ nav button{flex:1;min-width:0;overflow-wrap:anywhere;text-align:center;border-left:0;border-bottom:3px solid transparent;padding:8px 4px}
+ nav button[aria-selected=true]{border-left:0;border-bottom-color:var(--orange)}
+ .workspace{grid-template-columns:minmax(0,1fr) minmax(240px,300px)}
+}
+@media(max-width:850px){.workspace,.backup-grid{grid-template-columns:1fr}.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.slot-panel{order:1}.side{order:0}.queue-list{max-height:180px}}
+@media(max-width:560px){.dual-tables,.side{grid-template-columns:1fr}.backup-grid .advanced{grid-column:auto}.section-head{gap:4px}.status{max-height:90px}.scroll{max-height:none}}
+
+/* The offline collection is a real, paged list. Device positions are fixed
+ * drop targets. No transfer is sent until the verified Apply action. */
+.collection-panel{display:flex;flex-direction:column;gap:5px;min-height:0}
+.collection-head{display:flex;justify-content:space-between;gap:4px;align-items:baseline}
+.collection-head h3{margin:0}
+.collection-tools{gap:4px;flex-wrap:wrap}
+.file-label{display:inline-flex!important;position:relative;align-items:center;justify-content:center;min-height:27px;padding:4px 6px;background:#272727;border:1px solid #555;border-radius:4px;cursor:pointer;color:#eee!important;flex:0 0 auto}
+.file-label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.collection-tools button,.collection-pager button{font-size:11px;min-height:24px;padding:3px 6px}
+.collection-filters{flex-wrap:nowrap;gap:4px}
+.collection-filters input,.collection-filters select{min-width:0;max-width:100%;padding:4px 5px;font-size:11px;min-height:27px;border:1px solid #555;border-radius:4px;background:#171717;color:#eee}
+.collection-filters input{flex:1;width:85px}.collection-filters select{flex:0 1 auto;width:auto}
+.collection-list{flex:1 1 120px;min-height:80px;overflow:auto;background:#161616;border:1px solid #393939;border-radius:4px;overscroll-behavior:contain}
+.collection-item{display:flex;gap:5px;align-items:center;padding:3px 5px;border-bottom:1px solid #353535;min-width:0}
+.collection-item:nth-child(even){background:#222}
+.collection-item[draggable=true],.collection-item[draggable=true] .item-name,.slot-panel tr[data-slot][draggable=true] td,.slot-panel tr[data-slot][draggable=true] .cell-text{cursor:grab}
+.collection-item[draggable=true]:active,.slot-panel tr[data-slot][draggable=true]:active{cursor:grabbing}
+.inline-name{display:block;min-width:0;overflow:hidden;cursor:grab}
+.inline-name input{display:block;width:100%;min-width:0;max-width:100%;height:16px;line-height:16px;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-overflow:ellipsis;outline:none}
+.inline-name input[readonly]{pointer-events:none;cursor:grab;user-select:none}
+.inline-name[data-editing=true]{cursor:text;overflow:visible}
+.inline-name[data-editing=true] input{pointer-events:auto;cursor:text;user-select:text;background:#111;color:#eee;outline:1px solid var(--orange);outline-offset:0}
+.inline-name[data-editing=true] input[aria-invalid=true]{outline-color:#df694d}
+.collection-item .inline-name{flex:1}
+.slot-panel td:has(.inline-name[data-editing=true]){padding-right:4px}
+.slot-panel td:has(.inline-name[data-editing=true])>button{visibility:hidden}
+.inline-name:focus-visible{outline:1px solid var(--orange);outline-offset:1px}
+.collection-item,.slot-panel tr[data-slot]{user-select:none}
+.collection-item[data-selected=true]{background:#4a361a!important;box-shadow:inset 3px 0 var(--orange)}
+.slot-panel tr[data-selected=true]{outline:1px solid var(--orange);outline-offset:-1px}
+.slot-panel tr[data-selected=true] td:first-child{background:#60421b;color:#fff}
+.collection-item:focus-visible,.slot-panel tr[data-slot]:focus-visible,.collection-list:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+.collection-item .item-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.collection-item .item-meta{color:var(--muted);font-size:10px;white-space:nowrap}
+.collection-item button{flex:none;padding:1px 5px;min-height:21px;font-size:11px}
+.collection-pager{justify-content:space-between;flex-wrap:nowrap}
+.collection-pager span:last-child{margin-left:auto}
+.manual-controls{font-size:11px;color:var(--muted);max-height:180px;overflow:auto}
+.manual-controls summary{cursor:pointer;color:var(--orange);padding:3px 0}
+.manual-controls[open]{flex:none}
+.slot-panel tr[data-slot][draggable=true]{cursor:grab}
+.slot-panel tr[data-pending=true]{background:#382a17!important}
+.slot-panel tr[data-pending=true] td:nth-child(2){color:var(--orange)}
+.slot-panel tr.drop-over,.collection-list.drop-over{outline:2px solid var(--orange);outline-offset:-2px;background:#342619!important}
+.slot-panel tr[data-live=true] td:first-child{font-weight:700}
+#tab-user .side,#tab-library .side,#tab-projects .side{grid-template-rows:minmax(0,1fr) auto;align-content:stretch}
+.queue-panel{flex:none;min-height:100px}
+.queue-list{max-height:100px;min-height:24px}
+.project-actions{flex:none}
+@media(min-width:1180px) and (min-height:660px){
+ .collection-panel{overflow:hidden}
+ .side .queue-panel{max-height:220px}
+ .side .queue-list{flex:0 1 auto;max-height:70px}
+ .side .impact{max-height:54px}
+ .workspace{grid-template-columns:minmax(0,1fr) minmax(350px,382px)}
+}
+@media(max-width:1179px){.collection-list{max-height:280px}.manual-controls{max-height:none}}
+@media(max-width:560px){.collection-filters{flex-wrap:wrap}}
+</style></head><body><main>
+<header><div><h1>MASHINA</h1><small>FM1 PERFORMANCE FW / WEB LIBRARY</small></div><div class="row"><a id="initialize-link" href="initialize.html" hidden>Initialize storage</a><span id="connection" class="muted">Disconnected</span><span id="write-state" class="muted" aria-live="polite">No verified device data</span><button id="connect" class="primary">Connect FM1</button><button id="disconnect" disabled>Disconnect</button></div></header>
+<div id="status" class="status" role="status">Connect FM1 to automatically read and verify its data. Offline collections can be edited without connecting.</div>
+<nav aria-label="Library sections"><button data-tab="user" aria-selected="false">USER</button><button data-tab="library" aria-selected="false">LIBRARY</button><button data-tab="projects" aria-selected="false">PROJECTS</button><button data-tab="backup" aria-selected="true">BACKUP</button></nav>
+<section id="tab-user" hidden><div class="section-head"><h2>USER <span class="muted">001–032</span></h2><p>Drag sounds to numbered slots; drag slots to move or swap. Changes are staged until written. Double-click a name to edit inline; Enter saves, Escape cancels.</p></div>
+<div class="workspace">
+<div class="panel slot-panel"><h3>FM1 USER slots <span class="fine">Drag to arrange · orange = pending</span></h3><div class="dual-tables"><div class="scroll"><table class="slots"><thead><tr><th scope="col">Slot</th><th scope="col">Sound</th><th scope="col">References</th></tr></thead><tbody id="user-slots"></tbody></table></div><div class="scroll"><table class="slots"><thead><tr><th scope="col">Slot</th><th scope="col">Sound</th><th scope="col">References</th></tr></thead><tbody id="user-slots-second"></tbody></table></div></div></div>
+<div class="side">
+<div class="panel source-panel collection-panel" id="user-source-panel"><div class="collection-head"><h3>Available presets</h3><span id="user-collection-count" class="fine"></span></div>
+<div class="row collection-tools"><label class="file-label">Import JSON<input id="user-import" type="file" accept=".json" aria-label="Import user JSON"></label><label class="file-label">Open collection<input id="user-collection-open" type="file" accept=".json" aria-label="Open collection (replace list)"></label><button id="user-collection-save">Save collection</button><button id="user-collection-factory" disabled>Add factory sounds</button><button id="user-collection-capture" disabled>Add device sounds</button><button id="user-collection-remove" disabled>Remove selected</button></div>
+<div class="row collection-filters"><input id="user-search" type="search" placeholder="Search presets" aria-label="Search user collection"><select id="user-engine" aria-label="Filter engine"><option value="">All engines</option></select><select id="user-origin" aria-label="Filter sound source"><option value="all">All sources</option><option value="collection">My collection</option><option value="factory">Factory</option><option value="device">Device</option></select></div>
+<div id="user-collection" class="collection-list" aria-label="user available items"></div>
+<div class="row collection-pager"><button id="user-prev">‹</button><span id="user-page" class="fine"></span><button id="user-next">›</button><span id="user-selection-count" class="fine" title="Ctrl-click selects individual items; Shift-click selects a range; Ctrl+A selects all filtered items; Escape clears selection."></span></div>
+<details class="manual-controls" id="user-manual"><summary>Manual selection / fixed-slot import</summary><div class="row"><button id="user-export" disabled>Export device USER sounds</button><button id="user-import-all" disabled>Queue all imported sounds</button></div><label class="field">Source sound<select id="user-source"></select></label><label class="field">Destination<select id="user-target"></select></label><div class="row"><button id="user-add" disabled>Add to USER queue</button><button id="user-reset" disabled>Clear USER slot</button></div></details></div>
+<div class="panel queue-panel"><h3>USER write queue</h3><div class="queue-list" id="user-queue"></div><p id="user-impact" class="fine impact"></p><div class="row queue-actions"><button id="user-apply" class="primary" disabled>Write USER changes</button><button id="user-clear">Clear queue</button></div></div>
+</div></div></section>
+<section id="tab-library" hidden><div class="section-head"><h2>LIBRARY <span class="muted" id="library-range">033–128</span></h2><p>Drag sounds to numbered slots; drag slots to swap. Loaded sounds refresh when written. Double-click a name to edit inline; Enter saves, Escape cancels.</p></div>
+<div class="workspace">
+<div class="panel slot-panel"><h3>FM1 LIBRARY slots <span class="fine">Drag to arrange · orange = pending</span></h3><div class="dual-tables"><div class="scroll"><table class="slots"><thead><tr><th scope="col">Slot</th><th scope="col">Sound</th><th scope="col">References</th></tr></thead><tbody id="library-slots"></tbody></table></div><div class="scroll"><table class="slots"><thead><tr><th scope="col">Slot</th><th scope="col">Sound</th><th scope="col">References</th></tr></thead><tbody id="library-slots-second"></tbody></table></div></div></div>
+<div class="side"><div class="panel source-panel collection-panel" id="library-source-panel"><div class="collection-head"><h3>Available presets</h3><span id="library-collection-count" class="fine"></span></div>
+<div class="row collection-tools"><label class="file-label">Import JSON<input id="library-import" type="file" accept=".json" aria-label="Import library JSON"></label><label class="file-label">Open collection<input id="library-collection-open" type="file" accept=".json" aria-label="Open collection (replace list)"></label><button id="library-collection-save">Save collection</button><button id="library-collection-factory" disabled>Add factory sounds</button><button id="library-collection-capture" disabled>Add device sounds</button><button id="library-collection-remove" disabled>Remove selected</button></div>
+<div class="row collection-filters"><input id="library-search" type="search" placeholder="Search presets" aria-label="Search library collection"><select id="library-engine" aria-label="Filter engine"><option value="">All engines</option></select><select id="library-origin" aria-label="Filter sound source"><option value="all">All sources</option><option value="collection">My collection</option><option value="factory">Factory</option><option value="device">Device</option></select></div>
+<div id="library-collection" class="collection-list" aria-label="library available items"></div>
+<div class="row collection-pager"><button id="library-prev">‹</button><span id="library-page" class="fine"></span><button id="library-next">›</button><span id="library-selection-count" class="fine" title="Ctrl-click selects individual items; Shift-click selects a range; Ctrl+A selects all filtered items; Escape clears selection."></span></div>
+<details class="manual-controls" id="library-manual"><summary>Manual selection / fixed-slot import</summary><div class="row"><button id="library-export" disabled>Export device LIBRARY overrides</button><button id="library-import-all" disabled>Queue imported slot mapping</button></div><label class="field">Source sound<select id="library-source"></select></label><label class="field">Destination<select id="library-target"></select></label><div class="row"><button id="library-add" disabled>Add to LIBRARY queue</button><button id="library-reset" disabled>Revert to factory preset</button></div></details></div>
+<div class="panel queue-panel"><h3>LIBRARY write queue</h3><p class="fine">Replacing a preset changes its sound in all projects that use it. Currently loaded sounds refresh after applying.</p><div class="queue-list" id="library-queue"></div><p id="library-impact" class="fine impact"></p><div class="row queue-actions"><button id="library-apply" class="primary" disabled>Write LIBRARY changes</button><button id="library-clear">Clear queue</button></div></div>
+</div></div></section>
+<section id="tab-projects" hidden><div class="section-head"><h2>PROJECTS <span class="muted">8 × A–D</span></h2><p>Edit section settings and shared preset references, not sound records.</p></div>
+<div class="workspace"><div class="panel slot-panel"><h3>Project sections <span class="fine">32 sections · double-click names to edit inline</span></h3><div class="dual-tables"><div class="scroll"><table class="projects"><thead><tr><th scope="col">Section</th><th scope="col">Device</th><th scope="col">Imported</th><th scope="col">Write?</th></tr></thead><tbody id="project-rows"></tbody></table></div><div class="scroll"><table class="projects"><thead><tr><th scope="col">Section</th><th scope="col">Device</th><th scope="col">Imported</th><th scope="col">Write?</th></tr></thead><tbody id="project-rows-second"></tbody></table></div></div></div>
+<div class="side"><div class="panel source-panel collection-panel"><div class="collection-head"><h3>Offline projects</h3><span id="projects-collection-count" class="fine"></span></div>
+<div class="row collection-tools"><label class="file-label">Import JSON<input id="projects-import" type="file" accept=".json" aria-label="Import projects JSON"></label><button id="projects-collection-save">Save collection</button><button id="projects-collection-capture" disabled>Add device projects</button></div>
+<div class="row collection-filters"><input id="projects-search" type="search" placeholder="Search projects" aria-label="Search projects collection"></div>
+<div id="projects-collection" class="collection-list" aria-label="projects available items"></div>
+<div class="row collection-pager"><button id="projects-prev">‹</button><span id="projects-page" class="fine"></span><button id="projects-next">›</button><span id="projects-selection-count" class="fine" title="Ctrl-click selects individual items; Shift-click selects a range; Ctrl+A selects all filtered items; Escape clears selection."></span></div>
+<div class="row"><button id="projects-export" disabled>Export device projects</button><button id="projects-all" disabled>Select changed sections</button></div></div><div class="panel project-actions"><h3>PROJECT write queue</h3><p id="projects-impact" class="fine impact"></p><div class="row"><button id="projects-apply" class="primary" disabled>Write PROJECT changes</button><button id="projects-clear">Clear selection</button></div></div></div>
+</div></section>
+<section id="tab-backup"><div class="section-head"><h2>BACKUP</h2><p>Read and verify device data automatically; save or write a complete backup when needed.</p></div><div class="backup-grid">
+<div class="panel"><h3>1 · Current device backup</h3><p>32 USER, 96 LIBRARY, 32 sections, current performance and settings. Connecting automatically reads and verifies the complete device in memory. Save a JSON file only when you choose to.</p><div class="row"><button id="backup-capture" class="primary" disabled>Save complete backup</button><button id="backup-refresh" disabled>Refresh device data</button></div><p id="backup-summary">No device snapshot.</p></div>
+<div class="panel"><h3>2 · Write a complete backup</h3><p class="warn">Only changed records are written. An interrupted transfer may leave partial state. You can save the current backup before writing if desired.</p><label class="field">Choose source complete backup (.json)<input id="full-import" type="file" accept=".json"></label><p id="full-impact" class="impact">No source selected.</p><button id="full-apply" class="primary" disabled>Write complete backup</button></div>
+<div class="panel"><h3>3 · Performance file</h3><p>Save all USER, LIBRARY, project sections, current performance and device settings as one restorable file, including staged changes. Or open a saved file offline and arrange it without connecting FM1.</p><div class="row"><button id="performance-save" class="primary" disabled>Save complete performance</button><button id="performance-open" disabled>Open source offline</button><button id="performance-close" disabled>Close offline workspace</button></div><p id="performance-status" class="fine"></p></div>
+<div class="panel advanced"><h3>Advanced / offline tools</h3><p>Legacy sound extraction, emulator snapshots, factory catalog selection and flash diagnostics. Disconnect first.</p><a href="./advanced.html" id="advanced-link">Open experimental lab</a></div></div></section>
+<footer><span id="library-footer">MASHINA v1.0 Web Library · USB connection required. Save edited sounds first.</span><span><select id="library-guide-language" aria-label="Language"><option value="en">English</option><option value="es">Español</option><option value="ja">日本語</option><option value="ru">Русский</option><option value="sr">Српски</option><option value="hi">हिन्दी</option></select> <a href="./guide.html" id="library-guide" target="_blank" rel="noopener">Web Library guide</a></span></footer>
+<dialog id="operation" aria-labelledby="op-title" aria-describedby="op-warning">
+<h2 id="op-title" tabindex="-1">Working…</h2>
+<div id="op-message" class="op-message" role="status" aria-live="polite"></div>
+<progress id="op-progress" class="op-progress" aria-label="Current operation phase"></progress>
+<div id="op-detail" class="op-detail"></div>
+<div id="op-warning" class="op-warning">Do not disconnect USB, operate FM1 controls or leave this page while the operation is running.</div>
+<div class="op-actions"><button id="op-close" class="primary" disabled>Close</button></div>
+</dialog>
+<dialog id="confirmation" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+<h2 id="confirm-title">Confirm</h2>
+<p id="confirm-message" class="op-message"></p>
+<div id="confirm-summary" hidden></div>
+<label id="confirm-choice-field" class="field" hidden>MIDI port pair<select id="confirm-choice"></select></label>
+<div class="op-actions"><button id="confirm-cancel" type="button">CANCEL</button><button id="confirm-accept" type="button" class="primary">WRITE</button></div>
+</dialog>
+<dialog id="collection-save-dialog" aria-labelledby="collection-save-title">
+<h2 id="collection-save-title">Save collection</h2>
+<form id="collection-save-form">
+<p id="collection-save-description" class="op-message"></p>
+<label class="field" for="collection-filename">File name (.json)<input id="collection-filename" type="text" autocomplete="off" spellcheck="false" maxlength="180" aria-describedby="collection-filename-error"></label>
+<p id="collection-filename-error" role="status" aria-live="polite"></p>
+<div class="op-actions"><button id="collection-save-cancel" type="button">CANCEL</button><button id="collection-save-accept" type="submit" class="primary">SAVE</button></div>
+</form>
+</dialog>
+<script type="module">
+import {locale,translate as baseTranslate,localizeStatic} from "./web-library-locales.mjs";
+import {extra} from "./web-library-messages.mjs";
+const t=(key,...args)=>(extra[locale]?.[key]??baseTranslate(key)).replace(/\{(\d+)\}/g,(m,i)=>args[i]??m);
+const diagnostic=message=>locale==="en"?message:(t(message)!==message?t(message):message);
+localizeStatic(document.body);document.documentElement.lang=locale==="sr"?"sr-Cyrl":locale;
+for(const el of document.querySelectorAll("[title],[aria-label],[placeholder]"))for(const attr of ["title","aria-label","placeholder"])if(el.hasAttribute(attr))el.setAttribute(attr,t(el.getAttribute(attr)));
+
+import {connectLibraryMidi} from "./presets-library-midi.mjs";
+import {capability,libraryBackupFile} from "./presets-library-sync.mjs";
+import {decodeRecord,renameSoundRecord,parseImportedLibrary} from "./presets-library-codec.mjs";
+import {decodeProject,encodeProject,renameProjectRecord,projectsBackup,restoreProjectsBackup} from "./projects-library-codec.mjs";
+import {collectionFilename,collectionFile,readCollection,mergeCollection,removeSoundsFromCollection,projectCollectionFromSections,groupPlacement} from "./performance-backup.mjs";
+import {factorySourceRecords} from "./emulator-snapshot-editor.mjs";
+import {defaultFactorySelection} from "./factory-catalog-selection.mjs";
+import {projectCapability,captureFullDevice,captureVerifiedFullDevice,validateFullDevice,planLibraryChanges,applyVerifiedLibraryChanges,planUserBatch,applyVerifiedUserBatch,planUserLayout,applyVerifiedUserLayout,planLibraryLayout,applyVerifiedLibraryLayout,composeFullPerformance,proposeUserImport,planProjectRestore,applyVerifiedProjectRestore,planFullRestore,applyVerifiedFullRestore} from "./full-device-backup.mjs";
+const $=id=>document.getElementById(id),eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const num=n=>String(n).padStart(3,"0"),pLabel=i=>"P"+(Math.floor(i/4)+1)+":"+("ABCD"[i%4]);
+let dev=null,writable=false,needsInitialization=false,busy=false,snapshot=null,verified=null,projectFile=null,fullSource=null;
+let inlineEdit=null;
+let factory=[],factoryFallbacksBySize={},factoryRecordsBySize={},engineNames=new Map(),packs={user:[],library:[]},queues={user:new Map(),library:new Map()},selected=new Set();
+let offlineWorkspace=false,collections={user:[],library:[],projects:[]},pages={user:0,library:0,projects:0},dragState=null;
+const soundOrigins={user:new Map(),library:new Map()};
+const seedFactory={user:true,library:true};
+const soundKey=x=>JSON.stringify(x.recordBytes??x);
+const PAGE_SIZE=50;
+const banks=["user","library","projects"];
+const selection=Object.fromEntries(banks.map(bank=>[bank,{
+  collection:{keys:new Set(),anchor:null,order:[],items:[]},device:{keys:new Set(),anchor:null,order:[]},side:"collection"
+}]));
+let connectedLibraryCount=96;
+const bankCount=bank=>bank==="library"?(snapshot?.libraryPresets.length??connectedLibraryCount):32;
+const fallbackRecord=i=>factoryRecordsBySize[bankCount("library")]?.[i]??null;
+const projectIndex=slot=>Math.floor(slot/4);
+const entryKey=p=>String(p.type==="project"?p.index:p.id);
+const deviceKey=(bank,slot)=>String(bank==="projects"?projectIndex(slot):slot);
+function clearSelection(bank,side=null){
+  for(const name of side?[side]:["collection","device"]){const s=selection[bank][name];s.keys.clear();s.anchor=null;}
+}
+function selectionOrder(bank,side){
+  if(side==="collection")return selection[bank].collection.order;
+  if(!snapshot)return [];
+  return Array.from({length:bank==="projects"?8:bankCount(bank)},(_,i)=>i).filter(i=>bank==="projects"?Array.from({length:4},(_,j)=>projectAt(i*4+j)).some(Boolean):!!actualSound(bank,i)).map(String);
+}
+function paintSelection(bank){
+  const s=selection[bank],available=new Set(selectionOrder(bank,"device"));
+  for(const key of s.device.keys)if(!available.has(key))s.device.keys.delete(key);
+  for(const row of $(bank+"-collection").querySelectorAll("[data-entry]")){
+    const on=s.collection.keys.has(row.dataset.entry);
+    row.dataset.selected=String(on);row.setAttribute("aria-selected",String(on));
+  }
+  for(const row of $("tab-"+bank).querySelectorAll("tr[data-slot]")){
+    const on=s.device.keys.has(deviceKey(bank,Number(row.dataset.slot)));
+    row.dataset.selected=String(on);row.setAttribute("aria-selected",String(on));
+  }
+  $(bank+"-selection-count").textContent=t("{0} source · {1} device selected",s.collection.keys.size,s.device.keys.size);
+  if(bank!=="projects")$(bank+"-collection-remove").disabled=busy||!s.collection.keys.size;
+}
+function selectItem(bank,side,key,event){
+  const s=selection[bank][side],order=selectionOrder(bank,side),toggle=event.ctrlKey||event.metaKey;
+  if(!order.includes(key))return;
+  selection[bank].side=side;
+  if(event.shiftKey&&order.includes(s.anchor)){
+    if(!toggle)s.keys.clear();
+    const a=order.indexOf(s.anchor),b=order.indexOf(key);
+    for(const k of order.slice(Math.min(a,b),Math.max(a,b)+1))s.keys.add(k);
+  }else if(toggle){
+    if(s.keys.has(key))s.keys.delete(key);else s.keys.add(key);
+    s.anchor=key;
+  }else{s.keys.clear();s.keys.add(key);s.anchor=key;}
+  paintSelection(bank);
+}
+function dragSelection(bank,side,key){
+  const s=selection[bank][side],order=selectionOrder(bank,side);
+  if(!s.keys.has(key)){s.keys.clear();s.keys.add(key);s.anchor=key;paintSelection(bank);}
+  selection[bank].side=side;
+  return order.filter(k=>s.keys.has(k));
+}
+document.addEventListener("keydown",e=>{
+  if(inlineEdit||busy||$("operation").open||$("confirmation").open||$("collection-save-dialog").open)return;
+  const bank=banks.find(b=>!$("tab-"+b).hidden);
+  if(!bank)return;
+  if(e.key==="Escape"){clearSelection(bank);paintSelection(bank);return;}
+  if(e.target.closest("input,select,textarea,button,[contenteditable=true]"))return;
+  if(e.key==="Delete"&&bank!=="projects"&&selection[bank].side==="collection"&&selection[bank].collection.keys.size){
+    e.preventDefault();removeSelectedSounds(bank);return;
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"){
+    e.preventDefault();const side=selection[bank].side,s=selection[bank][side];
+    s.keys=new Set(selectionOrder(bank,side));s.anchor=selectionOrder(bank,side)[0]??null;paintSelection(bank);
+  }
+});
+const entries=q=>[...q].map(([slot,recordBytes])=>({slot,recordBytes}));
+const bankKey=bank=>bank==="user"?"userPresets":"libraryPresets";
+const pendingProjects=()=>[...selected].map(slot=>({slot,recordBytes:projectFile.sections[slot]}));
+const stagedEdits=()=>({user:entries(queues.user),library:entries(queues.library),projects:pendingProjects()});
+const hasEdits=()=>queues.user.size||queues.library.size||selected.size;
+function clearStaging(){for(const q of Object.values(queues))q.clear();selected.clear();projectFile=null;for(const bank of banks)clearSelection(bank); }
+function slotRecord(bank,slot){return queues[bank].has(slot)?queues[bank].get(slot):snapshot?.[bankKey(bank)][slot]??null;}
+function actualSound(bank,slot){const r=slotRecord(bank,slot);return r??(bank==="library"?fallbackRecord(slot):null);}
+function projectAt(slot){return selected.has(slot)&&projectFile?projectFile.sections[slot]:snapshot?.projects[slot]??null;}
+function addCollection(bank,items,origin="collection"){
+  clearSelection(bank,"collection");
+  collections[bank]=mergeCollection(bank,collections[bank],items);
+  if(bank!=="projects")for(const item of items){const key=soundKey(item);if(!soundOrigins[bank].has(key))soundOrigins[bank].set(key,origin);}
+}
+function removeSelectedSounds(bank,items=null){
+  if(busy)return;
+  const chosen=items??selection[bank].collection.items.filter(p=>selection[bank].collection.keys.has(entryKey(p)));
+  if(!chosen.length)return;
+  const result=removeSoundsFromCollection(bank,collections[bank],packs[bank],chosen);
+  collections[bank]=result.entries;packs[bank]=result.packs;
+  for(const item of chosen)soundOrigins[bank].delete(soundKey(item));
+  clearSelection(bank,"collection");$(bank+"-source").value="";
+  render();status(t("{0} sounds removed from offline collection. FM1 and staged device changes are unchanged.",result.removed),"ok");
+}
+function addFactorySounds(bank){
+  addCollection(bank,factory.filter(x=>x.available),"factory");
+}
+function removeCollection(bank,index){clearSelection(bank,"collection");collections[bank].splice(index,1);render();}
+function engineName(n){return engineNames.get(n)??"Engine "+n;}
+function dragStart(e,payload){if(inlineEdit||busy||$("operation").open||$("confirmation").open||$("collection-save-dialog").open){e.preventDefault();return;}dragState=payload;e.dataTransfer.setData("text/plain","MASHINA layout item");e.dataTransfer.effectAllowed="copyMove";}
+function dragEnd(){dragState=null;for(const n of document.querySelectorAll(".drop-over"))n.classList.remove("drop-over");}
+function dropTarget(node,accept,handle){
+  node.ondragover=e=>{if(dragState&&accept(dragState)&&!busy){e.preventDefault();e.dataTransfer.dropEffect=["slot","slot-group","project-slot","project-slot-group"].includes(dragState.type)?"move":"copy";node.classList.add("drop-over");}};
+  node.ondragleave=e=>{if(!node.contains(e.relatedTarget))node.classList.remove("drop-over");};
+  node.ondrop=e=>{if(!dragState||!accept(dragState)||busy)return;e.preventDefault();e.stopPropagation();const p=dragState;dragEnd();try{handle(p);}catch(err){status(err.message,"error");}};
+}
+function setPresetChanges(bank,changes){
+  if(!snapshot)throw Error("Capture a device backup or open a performance file offline first.");
+  const q=new Map(queues[bank]);
+  for(const {slot,recordBytes} of changes){
+    if(eq(snapshot[bankKey(bank)][slot],recordBytes))q.delete(slot);else q.set(slot,recordBytes);
+  }
+  // Validate selective writes before staging. Offline compositions may be
+  // incomplete until their dependent project sections are also arranged.
+  if(!offlineWorkspace&&q.size){
+    if(bank==="user")planUserLayout(snapshot,entries(q));
+    else planLibraryLayout(snapshot,entries(q));
+  }
+  queues[bank]=q;render();
+}
+function presetDrop(bank,slot,p){
+  if(!snapshot)return;
+  if(p.type==="sound"||p.type==="sound-group"){
+    const sounds=p.type==="sound"?[p]:p.items;
+    if(slot+sounds.length>bankCount(bank))throw Error(t("{0} selected presets do not fit from slot {1}. Nothing staged.",sounds.length,num(slot+(bank==="user"?1:33))));
+    setPresetChanges(bank,sounds.map((x,i)=>({slot:slot+i,recordBytes:x.recordBytes})));return;
+  }
+  if(!["slot","slot-group"].includes(p.type)||p.bank!==bank)return;
+  const source=p.type==="slot"?[p.slot]:p.slots;
+  const values=Array.from({length:bankCount(bank)},(_,i)=>actualSound(bank,i));
+  if(source.some(i=>!values[i]))throw Error("A selected slot has no sound record.");
+  const changes=groupPlacement(values,source,slot);
+  const canonical=(i,r)=>bank==="library"&&r&&eq(r,fallbackRecord(i))?null:r;
+  if(bank==="library"&&changes.some(x=>!x.value))throw Error("Factory fallback record unavailable; cannot swap.");
+  setPresetChanges(bank,changes.map(x=>({slot:x.slot,recordBytes:canonical(x.slot,x.value)})));
+  clearSelection(bank,"device");
+  const s=selection[bank].device;for(let i=0;i<source.length;i++)s.keys.add(String(slot+i));s.anchor=String(slot);paintSelection(bank);
+}
+function projectDrop(slot,p){
+  if(!snapshot)return;
+  const sections=projectFile?structuredClone(projectFile.sections):structuredClone(snapshot.projects);
+  const changes=[];
+  const dest=projectIndex(slot);
+  if(p.type==="project"||p.type==="project-group"){
+    const items=p.type==="project"?[p]:p.items;
+    if(dest+items.length>8)throw Error(t("{0} selected projects do not fit from P{1}. Nothing staged.",items.length,dest+1));
+    items.forEach((item,j)=>item.sections.forEach((r,i)=>changes.push({slot:(dest+j)*4+i,recordBytes:r})));
+  }else if(p.type==="section"){
+    changes.push({slot,recordBytes:p.recordBytes});
+  }else if(p.type==="project-slot"||p.type==="project-slot-group"){
+    const source=p.type==="project-slot"?[projectIndex(p.slot)]:p.slots;
+    const values=Array.from({length:8},(_,i)=>Array.from({length:4},(_,j)=>projectAt(i*4+j)));
+    for(const x of groupPlacement(values,source,dest))x.value.forEach((r,i)=>changes.push({slot:x.slot*4+i,recordBytes:r}));
+  }else return;
+  const nextSelected=new Set(selected);
+  for(const x of changes){
+    const r=x.recordBytes===null?null:encodeProject({...decodeProject(x.recordBytes),section:x.slot%4});
+    sections[x.slot]=r;
+    if(eq(r,snapshot.projects[x.slot]))nextSelected.delete(x.slot);else nextSelected.add(x.slot);
+  }
+  const nextFile=projectsBackup(sections);
+  projectFile=nextFile;selected=nextSelected;render();
+  if(p.type==="project-slot"||p.type==="project-slot-group"){
+    clearSelection("projects","device");
+    const s=selection.projects.device,n=p.type==="project-slot"?1:p.slots.length;
+    for(let i=0;i<n;i++)s.keys.add(String(dest+i));s.anchor=String(dest);paintSelection("projects");
+  }
+}
+function bindSlotRow(row,bank,slot){
+  row.dataset.slot=String(slot);row.dataset.bank=bank;
+  const project=bank==="projects",record=project?projectAt(slot):actualSound(bank,slot);
+  const pending=project?selected.has(slot):queues[bank].has(slot);
+  row.dataset.pending=String(pending);
+  const live=!project&&!!references(slot+(bank==="user"?0:32),true);
+  row.dataset.live=String(live);
+  row.draggable=!!snapshot&&(project?Array.from({length:4},(_,i)=>projectAt(Math.floor(slot/4)*4+i)).some(Boolean):!!record);
+  row.tabIndex=0;
+  row.onclick=e=>{if(e.target.closest("input,button"))return;row.focus({preventScroll:true});selectItem(bank,"device",deviceKey(bank,slot),e);};
+  row.onfocus=()=>{selection[bank].side="device";};
+  row.onkeydown=e=>{if(e.target===row&&(e.key===" "||e.key==="Enter")){e.preventDefault();selectItem(bank,"device",deviceKey(bank,slot),e);}};
+  row.ondragstart=e=>{
+    const slots=dragSelection(bank,"device",deviceKey(bank,slot)).map(Number);
+    if(!slots.length){e.preventDefault();return;}
+    dragStart(e,project?{type:"project-slot-group",slots}:{type:"slot-group",bank,slots});
+  };
+  row.ondragend=dragEnd;
+  if(snapshot)dropTarget(row,p=>project?["project","project-group","section","project-slot","project-slot-group"].includes(p.type):["sound","sound-group"].includes(p.type)||["slot","slot-group"].includes(p.type)&&p.bank===bank,p=>project?projectDrop(slot,p):presetDrop(bank,slot,p));
+}
+function collectionFromDevice(bank){
+  if(!snapshot)return;
+  if(bank==="projects")addCollection(bank,projectCollectionFromSections(Array.from({length:32},(_,i)=>projectAt(i))));
+  else addCollection(bank,Array.from({length:bankCount(bank)},(_,i)=>bank==="user"?slotRecord(bank,i):actualSound(bank,i)).filter(Boolean),"device");
+  render();status(t("Complete {0} records added to offline collection. Save the collection to keep them.",bank.toUpperCase()),"ok");
+}
+function renderCollection(bank){
+  const host=$(bank+"-collection"),search=$(bank+"-search").value.trim().toLowerCase(),project=bank==="projects";
+  let list;
+  if(project){
+    list=collections.projects.map((p,index)=>({type:"project",...p,index,name:p.name,meta:p.sections.map((r,i)=>r?"ABCD"[i]:"").join("")}));
+  }else{
+    const origin=$(bank+"-origin").value,engine=$(bank+"-engine"),old=engine.value;
+    if(engine.options.length===1&&engineNames.size){for(const [n,name] of engineNames)opt(engine,String(n),name);engine.value=old;}
+    list=sources(bank).map(p=>({...p,type:"sound",engine:p.recordBytes[2],meta:engineName(p.recordBytes[2]),origin:p.origin}))
+      .filter(p=>(origin==="all"||origin===p.origin)&&(engine.value===""||Number(engine.value)===p.engine));
+  }
+  list=list.filter(p=>(p.name+" "+p.meta).toLowerCase().includes(search));
+  const state=selection[bank].collection;
+  state.items=list;state.order=list.map(entryKey);
+  const visibleKeys=new Set(state.order);
+  for(const k of state.keys)if(!visibleKeys.has(k))state.keys.delete(k);
+  if(!visibleKeys.has(state.anchor))state.anchor=null;
+  const n=list.length,maxPage=Math.max(0,Math.ceil(n/PAGE_SIZE)-1);pages[bank]=Math.min(pages[bank],maxPage);
+  const page=pages[bank],start=page*PAGE_SIZE;
+  host.replaceChildren();
+  for(const p of list.slice(start,start+PAGE_SIZE)){
+    const row=document.createElement("div");row.className="collection-item";row.draggable=true;
+    row.dataset.entry=project?String(p.index):p.id;row.title=p.name+" · "+p.meta;
+    const name=document.createElement("span");name.className="item-name";name.textContent=p.name;
+    const meta=document.createElement("span");meta.className="item-meta";meta.textContent=p.meta;
+    row.append(name,meta);row.tabIndex=0;
+    makeInlineName(name,()=>renameCollectionItem(bank,p,name));
+    row.setAttribute("role","option");
+    row.onclick=e=>{if(e.target.closest("button,input:not([readonly])"))return;row.focus({preventScroll:true});selectItem(bank,"collection",entryKey(p),e);};
+    row.onfocus=()=>{selection[bank].side="collection";};
+    row.onkeydown=e=>{if(e.target===row&&(e.key===" "||e.key==="Enter")){e.preventDefault();selectItem(bank,"collection",entryKey(p),e);}};
+    row.ondragstart=e=>{
+      const keys=new Set(dragSelection(bank,"collection",entryKey(p)));
+      const items=state.items.filter(x=>keys.has(entryKey(x)));
+      dragStart(e,{type:project?"project-group":"sound-group",items});
+    };
+    row.ondragend=dragEnd;
+    if(project){
+      for(let i=0;i<4;i++)if(p.sections[i]){
+        const chip=document.createElement("button");chip.textContent="ABCD"[i];chip.title=t("Drag section {0}","ABCD"[i]);chip.draggable=true;
+        chip.ondragstart=e=>{e.stopPropagation();dragStart(e,{type:"section",recordBytes:p.sections[i]});};chip.ondragend=dragEnd;
+        chip.ondblclick=e=>{e.stopPropagation();renameCollectionItem(bank,p,name,i);};
+        row.append(chip);
+      }
+    }else{
+      const action=document.createElement("button");action.textContent="×";action.title=t("Remove from Available presets (offline only)");
+      action.setAttribute("aria-label",t("Remove")+" "+p.name);action.disabled=busy;
+      action.onclick=()=>removeSelectedSounds(bank,[p]);
+      row.append(action);
+    }
+    const rename=document.createElement("button");rename.textContent="✎";rename.title=t(project?"Rename project":"Rename preset");rename.setAttribute("aria-label",rename.title+" "+p.name);rename.disabled=busy;rename.onclick=()=>renameCollectionItem(bank,p,name);row.append(rename);
+    if(project){const remove=document.createElement("button");remove.textContent="−";remove.title=t("Remove from collection");remove.onclick=()=>removeCollection(bank,p.index);row.append(remove);}
+    host.append(row);
+  }
+  if(!n)host.textContent=t(project?"No matching items. Import JSON or drag device records here.":"No matching presets. Import JSON, open a collection, or add factory/device sounds.");
+  $(bank+"-collection-count").textContent=t("{0} in collection",collections[bank].length);
+  $(bank+"-page").textContent=n?(start+1)+"–"+Math.min(start+PAGE_SIZE,n)+" / "+n:t("0 items");
+  $(bank+"-prev").disabled=page===0;$(bank+"-next").disabled=page===maxPage;
+  $(bank+"-collection-capture").disabled=!snapshot||busy;
+  $(bank+"-collection-save").disabled=busy;
+  if(!project)$(bank+"-collection-factory").disabled=busy||!factory.length;
+  host.tabIndex=0;host.setAttribute("role","listbox");host.setAttribute("aria-multiselectable","true");
+  host.onfocus=()=>{selection[bank].side="collection";};
+  dropTarget(host,p=>project?["project-slot","project-slot-group"].includes(p.type):["slot","slot-group"].includes(p.type)&&p.bank===bank,p=>{
+    const slots=p.type==="project-slot"?[projectIndex(p.slot)]:p.type==="slot"?[p.slot]:p.slots;
+    if(project)addCollection(bank,slots.map(i=>({sections:Array.from({length:4},(_,j)=>projectAt(i*4+j))})));
+    else addCollection(bank,slots.map(i=>actualSound(bank,i)).filter(Boolean),"device");
+    render();status(t("{0} selected items added to offline collection. Save collection to keep it.",slots.length),"ok");
+  });
+  paintSelection(bank);
+}
+for(const bank of ["user","library","projects"]){
+  for(const suffix of ["search",...(bank==="projects"?[]:["origin","engine"])])$(bank+"-"+suffix).oninput=()=>{clearSelection(bank,"collection");pages[bank]=0;renderCollection(bank);};
+  $(bank+"-prev").onclick=()=>{pages[bank]--;renderCollection(bank);};
+  $(bank+"-next").onclick=()=>{pages[bank]++;renderCollection(bank);};
+  $(bank+"-collection-save").onclick=()=>openCollectionSave(bank);
+  $(bank+"-collection-capture").onclick=()=>collectionFromDevice(bank);
+  if(bank!=="projects"){
+    $(bank+"-collection-remove").onclick=()=>removeSelectedSounds(bank);
+    $(bank+"-collection-factory").onclick=()=>{addFactorySounds(bank);render();status("Factory presets added to offline collection.","ok");};
+  }
+}
+function status(text,state=""){
+  text=state==="error"?diagnostic(text):t(text);$("status").textContent=text;$("status").dataset.state=state;
+  if($("operation").open&&busy)$("op-message").textContent=text;
+}
+function beginOperation(title){
+  const d=$("operation");d.dataset.state="";$("op-title").textContent=t(title);
+  $("op-message").textContent=t("Starting…");$("op-detail").textContent=t("Preparing device communication");
+  const p=$("op-progress");p.hidden=false;p.removeAttribute("value");p.max=1;
+  $("op-warning").textContent=t("Do not disconnect USB, operate FM1 controls or leave this page while the operation is running.");
+  $("op-close").disabled=true;d.showModal();$("op-title").focus();
+}
+function finishOperation(){
+  const state=$("status").dataset.state==="error"?"error":"ok";
+  $("operation").dataset.state=state;
+  $("op-title").textContent=t(state==="error"?"Operation stopped":"Operation complete");
+  $("op-message").textContent=$("status").textContent;
+  $("op-progress").hidden=true;$("op-detail").textContent="";
+  $("op-warning").textContent=t(state==="error"?"Read the error before continuing. No automatic retry.":"You may close this message and continue.");
+  $("op-close").disabled=false;$("op-close").focus();
+}
+$("operation").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
+$("op-close").onclick=()=>{if(!busy)$("operation").close();};
+let confirmationResolve=null;
+function askConfirmation({title,message,summary="",action="WRITE",choices=null,initial=-1}){
+  const dialog=$("confirmation");
+  if(dialog.open||confirmationResolve)return Promise.resolve(choices?null:false);
+  $("confirm-title").textContent=t(title);
+  $("confirm-message").textContent=t(message);
+  $("confirm-summary").textContent=summary;
+  $("confirm-summary").hidden=!summary;
+  $("confirm-choice-field").hidden=!choices;
+  const select=$("confirm-choice");select.replaceChildren();
+  if(choices){
+    opt(select,"",t("Choose MIDI port pair"));
+    choices.forEach((x,i)=>opt(select,String(i),x));
+    select.value=initial>=0?String(initial):"";
+  }
+  $("confirm-accept").textContent=t(action);
+  $("confirm-accept").disabled=!!choices&&select.value==="";
+  select.onchange=()=>{$("confirm-accept").disabled=select.value==="";};
+  return new Promise(resolve=>{
+    confirmationResolve={resolve,choices:!!choices};
+    dialog.showModal();
+    $("confirm-cancel").focus(); // Safe initial focus: Enter does not start a write.
+  });
+}
+function answerConfirmation(accept){
+  const pending=confirmationResolve;
+  if(!pending)return;
+  if(accept&&$("confirm-accept").disabled)return;
+  const value=pending.choices?(accept?Number($("confirm-choice").value):null):accept;
+  confirmationResolve=null;
+  $("confirmation").close();
+  pending.resolve(value);
+}
+$("confirm-cancel").onclick=()=>answerConfirmation(false);
+$("confirm-accept").onclick=()=>answerConfirmation(true);
+$("confirmation").addEventListener("cancel",e=>{e.preventDefault();answerConfirmation(false);});
+$("confirmation").addEventListener("close",()=>{
+  // Unexpected programmatic dismissal is cancellation, never approval.
+  if(!$("confirmation").open&&confirmationResolve){const p=confirmationResolve;confirmationResolve=null;p.resolve(p.choices?null:false);}
+});
+let collectionSaveBank=null;
+const lastCollectionFilename={};
+function validateCollectionFilename(){
+  try{
+    const name=collectionFilename($("collection-filename").value);
+    $("collection-filename-error").textContent="";
+    $("collection-save-accept").disabled=false;
+    return name;
+  }catch(e){
+    $("collection-filename-error").textContent=diagnostic(e.message);
+    $("collection-save-accept").disabled=true;
+    return null;
+  }
+}
+function openCollectionSave(bank){
+  const dialog=$("collection-save-dialog");
+  if(busy||dialog.open||$("operation").open||$("confirmation").open)return;
+  collectionSaveBank=bank;
+  const input=$("collection-filename");
+  input.value=lastCollectionFilename[bank]??("mashina-"+bank+"-collection");
+  $("collection-save-description").textContent=t(bank==="projects"?"{0} project(s) will be saved as a local JSON file.":"{0} preset(s) will be saved as a local JSON file.",collections[bank].length);
+  validateCollectionFilename();
+  dialog.showModal();
+  input.focus();input.select();
+}
+$("collection-filename").oninput=validateCollectionFilename;
+$("collection-save-cancel").onclick=()=>$("collection-save-dialog").close();
+$("collection-save-dialog").addEventListener("close",()=>{collectionSaveBank=null;});
+$("collection-save-form").onsubmit=e=>{
+  e.preventDefault();
+  const bank=collectionSaveBank,name=validateCollectionFilename();
+  if(!bank||!name||busy)return;
+  try{
+    download(name,collectionFile(bank,collections[bank]));
+    lastCollectionFilename[bank]=name.slice(0,-5);
+    $("collection-save-dialog").close();
+  }catch(error){$("collection-filename-error").textContent=diagnostic(error.message);}
+};
+function download(name,obj){const u=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
+function label(r){return r?decodeRecord(r).name:t("Empty");}
+/* Read-only name inputs ignore pointer events so the surrounding row keeps
+ * normal single-click selection and native drag/drop. Only the explicit
+ * inline edit temporarily accepts text input and disables row dragging. */
+function makeInlineName(host,activate){
+  const value=host.textContent;
+  const input=document.createElement("input");
+  input.type="text";input.readOnly=true;input.tabIndex=-1;input.value=value;
+  input.setAttribute("aria-label",t("Name"));input.draggable=false;input.autocomplete="off";input.spellcheck=false;
+  host.classList.add("inline-name");host.tabIndex=0;host.title=value+" · "+t("Double-click or F2 to rename");
+  host.replaceChildren(input);
+  host.ondblclick=e=>{e.preventDefault();e.stopPropagation();if(!inlineEdit)activate();};
+  host.onkeydown=e=>{if(e.target===host&&(e.key==="F2"||e.key==="Enter")){e.preventDefault();e.stopPropagation();if(!inlineEdit)activate();}};
+}
+function openRename(host,title,description,name,action){
+  if(busy||inlineEdit||$("operation").open||$("confirmation").open||$("collection-save-dialog").open)return;
+  if(!host)return;
+  if(!host.classList.contains("inline-name"))makeInlineName(host,()=>{});
+  const input=host.querySelector("input"),display=input.value,row=host.closest("[draggable]"),wasDraggable=row?.draggable;
+  const editor={input,host,row,wasDraggable,display,finish:null};
+  inlineEdit=editor;
+  if(row)row.draggable=false;
+  host.dataset.editing="true";input.readOnly=false;input.tabIndex=0;input.maxLength=12;input.value=name;input.setAttribute("aria-label",t(title));
+  status(t(description)+" "+t("Enter to save; Escape to cancel."));
+  function finish(commit,blur=false){
+    if(inlineEdit!==editor)return;
+    const next=input.value.trim();
+    if(commit&&(!next||next.length>12||!/^[\x20-\x7e]+$/.test(next))){
+      input.setAttribute("aria-invalid","true");status("Use 1–12 printable ASCII characters.","error");
+      if(!blur)return;
+      commit=false;
+    }
+    // Reset before action/render, as replacing an active input can emit blur.
+    inlineEdit=null;input.onblur=null;input.onkeydown=null;input.onclick=null;input.ondblclick=null;input.oninput=null;input.ondragstart=null;
+    input.readOnly=true;input.tabIndex=-1;input.removeAttribute("maxlength");input.removeAttribute("aria-invalid");input.value=display;
+    input.setAttribute("aria-label",t("Name"));delete host.dataset.editing;
+    if(row)row.draggable=wasDraggable;
+    if(commit&&next!==name){try{action(next);}catch(e){status(e.message,"error");}}
+    if(!blur&&host.isConnected)host.focus({preventScroll:true});
+  }
+  editor.finish=finish;
+  input.onclick=e=>e.stopPropagation();input.ondblclick=e=>e.stopPropagation();
+  input.ondragstart=e=>{e.preventDefault();e.stopPropagation();};
+  input.oninput=()=>input.removeAttribute("aria-invalid");
+  input.onkeydown=e=>{e.stopPropagation();if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finish(e.key==="Enter");}};
+  input.onblur=()=>finish(true,true);
+  input.focus({preventScroll:true});input.select();
+}
+function renameCollectionItem(bank,p,host,section=null){
+  const project=bank==="projects";
+  if(project){
+    const item=collections.projects[p.index];if(!item)return;
+    const initial=section===null?item.name:decodeProject(item.sections[section]).name;
+    openRename(host,section===null?"Rename offline project":"Rename offline section",section===null?"All occupied A–D sections will use the new project name.":"Only this section's name changes.",initial,name=>{
+      const sections=item.sections.map((r,i)=>r&&(section===null||section===i)?renameProjectRecord(r,name):r);
+      const updated={name:section===null?name:item.name,sections};
+      const next=collections.projects.slice();next[p.index]=updated;
+      collections.projects=mergeCollection("projects",next);clearSelection(bank,"collection");render();
+      status("Offline project name updated. No device writes.","ok");
+    });
+  }else{
+    openRename(host,"Rename offline preset","Only the name changes. Save the collection to keep it.",label(p.recordBytes),name=>{
+      const key=soundKey(p),recordBytes=renameSoundRecord(p.recordBytes,name);
+      const next=collections[bank].map(x=>soundKey(x)===key?{recordBytes}:x);
+      const mapped=packs[bank].map(x=>soundKey(x)===key?{...x,...decodeRecord(recordBytes)}:x);
+      soundOrigins[bank].delete(key);soundOrigins[bank].set(soundKey(recordBytes),"collection");
+      collections[bank]=mergeCollection(bank,next);packs[bank]=mapped;
+      clearSelection(bank,"collection");render();status("Offline preset renamed. No device writes.","ok");
+    });
+  }
+}
+function renameDeviceItem(bank,slot,host,wholeProject=false){
+  if(!snapshot)return;
+  if(bank==="projects"){
+    const first=Math.floor(slot/4)*4,slots=wholeProject?[first,first+1,first+2,first+3]:[slot];
+    const occupied=slots.filter(i=>projectAt(i));if(!occupied.length)return;
+    openRename(host,wholeProject?"Rename project":"Rename section",wholeProject?t("Rename all occupied sections of P{0}. Write PROJECT changes to commit.",first/4+1):t("Rename {0}. Write PROJECT changes to commit.",pLabel(slot)),decodeProject(projectAt(occupied[0])).name,name=>{
+      const sections=projectFile?structuredClone(projectFile.sections):structuredClone(snapshot.projects);
+      for(const i of occupied){sections[i]=renameProjectRecord(projectAt(i),name);if(eq(sections[i],snapshot.projects[i]))selected.delete(i);else selected.add(i);}
+      projectFile=projectsBackup(sections);render();status("Project name change staged. Write PROJECT changes to commit.","ok");
+    });
+  }else{
+    const raw=actualSound(bank,slot);if(!raw)return;
+    openRename(host,t("Rename {0} preset",bank.toUpperCase()),t("Slot {0} stays unchanged. Write {1} changes to commit.",num(slot+(bank==="user"?1:33)),bank.toUpperCase()),label(raw),name=>{
+      const next=renameSoundRecord(raw,name);
+      if(eq(next,raw))return;
+      setPresetChanges(bank,[{slot,recordBytes:bank==="library"&&eq(next,fallbackRecord(slot))?null:next}]);
+      status(t("Preset name change staged. Write {0} changes to commit.",bank.toUpperCase()),"ok");
+    });
+  }
+}
+function references(ref,liveOnly=false){if(!snapshot)return "";const list=[];if(!liveOnly)snapshot.projects.forEach((p,i)=>{if(p)decodeProject(p).refs.forEach((x,t)=>{if(x===ref)list.push(pLabel(i)+"/T"+(t+1));});});decodeProject(snapshot.currentPerformance).refs.forEach((x,t)=>{if(x===ref)list.push("Live/T"+(t+1));});return list.join(", ");}
+function opt(select,value,text){const o=document.createElement("option");o.value=value;o.textContent=text;select.append(o);}
+function rows(id,data){
+  const first=$(id),second=$(id+"-second");first.replaceChildren();second?.replaceChildren();
+  for(const [index,values] of data.entries()){
+    const tr=document.createElement("tr");
+    for(const [col,value] of values.entries()){
+      const td=document.createElement("td");
+      if(value instanceof Node){if(value.type==="checkbox")value.setAttribute("aria-label",t("Write {0}",values[0]));td.append(value);}
+      else{const span=document.createElement("span");span.className="cell-text";span.textContent=value;span.title=String(value);
+        if(col>0&&value!=="—"&&value!=="Empty"&&value!=="Not inspected")span.tabIndex=0;td.append(span);}
+      const bank=id==="project-rows"?"projects":id.startsWith("user-")?"user":id.startsWith("library-")?"library":null;
+      if(bank&&snapshot&&((bank!=="projects"&&col===1&&actualSound(bank,index))||(bank==="projects"&&col===1&&projectAt(index))||(bank==="projects"&&col===0&&Array.from({length:4},(_,i)=>projectAt(Math.floor(index/4)*4+i)).some(Boolean)))){
+        const whole=bank==="projects"&&col===0;
+        td.title=t(whole?"Double-click to rename all occupied project sections":"Double-click to rename");
+        // Group renames use the adjacent device-name field, not the narrow
+        // project/section index cell. The index never changes.
+        const activate=()=>renameDeviceItem(bank,index,whole?tr.cells[1]?.querySelector(".cell-text"):td.querySelector(".cell-text"),whole);
+        if(whole)td.ondblclick=e=>{e.stopPropagation();activate();};
+        else makeInlineName(td.querySelector(".cell-text"),activate);
+        const edit=document.createElement("button");edit.textContent="✎";edit.dataset.rename="";edit.title=td.title;edit.setAttribute("aria-label",td.title);edit.disabled=busy;edit.onclick=e=>{e.stopPropagation();activate();};td.append(edit);
+      }
+      tr.append(td);
+    }
+    (second&&index>=Math.ceil(data.length/2)?second:first).append(tr);
+    const bank=id==="project-rows"?"projects":id.startsWith("user-")?"user":id.startsWith("library-")?"library":null;
+    if(bank)bindSlotRow(tr,bank,index);
+  }
+}
+function progress(phase,i,n){
+  phase=String(phase).split(" · ").map(x=>t(x)).join(" · ");status(phase+" "+i+"/"+n+" · "+t("Keep FM1 connected and do not touch its controls."));
+  if($("operation").open&&busy){
+    $("op-message").textContent=phase;
+    $("op-detail").textContent=i.toLocaleString()+" / "+n.toLocaleString()+" · "+(n>0?Math.floor(100*i/n):0)+t("% of current phase");
+    const p=$("op-progress");if(n>0){p.max=n;p.value=Math.min(i,n);}else p.removeAttribute("value");
+  }
+}
+function invalidate(){verified=null;}
+function acceptSnapshot(file,{checked=false}={}){
+  snapshot=validateFullDevice(file);
+  for(const bank of banks)clearSelection(bank);
+  verified=checked?snapshot:null;
+}
+async function readConnectedDevice(connection){
+  invalidate();status("Reading FM1 data…");
+  const f=await captureVerifiedFullDevice(connection.request,connection.name,progress);
+  if(dev!==connection||!connection.connected)throw Error("FM1 disconnected during data read.");
+  acceptSnapshot(f,{checked:true});
+  status(writable?"FM1 data verified. Ready to edit and write changes. No file downloaded.":"FM1 data verified. Device is read-only.","ok");
+}
+function ready(){return !!(dev?.connected&&writable&&verified&&!busy);}
+function sources(bank){
+  return collections[bank].map((p,i)=>{
+    const origin=soundOrigins[bank].get(soundKey(p))??"collection";
+    return {id:"C"+i,name:label(p.recordBytes),origin,recordBytes:p.recordBytes};
+  });
+}
+function fallback(i){const name=factoryFallbacksBySize[bankCount("library")]?.[i];return name?name+" ("+t("factory")+")":t("Factory fallback");}
+function sourceControls(bank){
+  const src=$(bank+"-source"),target=$(bank+"-target"),old=src.value,oldTarget=target.value;
+  src.replaceChildren();opt(src,"",t("Choose source sound"));
+  const groups=new Map();
+  for(const p of sources(bank)){
+    const group=p.origin==="factory"?"Factory catalog":p.origin==="device"?"Device sounds":"Offline collection";
+    if(!groups.has(group)){const node=document.createElement("optgroup");node.label=t(group);src.append(node);groups.set(group,node);}
+    opt(groups.get(group),p.id,p.name);
+  }
+  if([...src.options].some(o=>o.value===old))src.value=old;
+  target.replaceChildren();opt(target,"",t("Choose destination"));
+  if(snapshot)for(let i=0;i<bankCount(bank);i++){
+    const r=snapshot[bank==="user"?"userPresets":"libraryPresets"][i];
+    const ref=i+(bank==="user"?0:32);
+    opt(target,String(i),num(ref+1)+" · "+(r?label(r):bank==="user"?t("Empty"):fallback(i))+(references(ref)?" · "+t("Referenced"):""));
+  }
+  if([...target.options].some(o=>o.value===oldTarget))target.value=oldTarget;
+  const slot=target.value===""?null:Number(target.value),r=slot===null?null:snapshot?.[bank==="user"?"userPresets":"libraryPresets"][slot];
+  const blocked=slot===null||!snapshot;
+  $(bank+"-add").disabled=busy||!!blocked||!src.value;
+  $(bank+"-reset").disabled=busy||!!blocked||!slotRecord(bank,slot)||(bank==="user"&&!offlineWorkspace&&!!references(slot));
+  $(bank+"-export").disabled=busy||!snapshot;$(bank+"-import-all").disabled=busy||!snapshot||!packs[bank].length;$(bank+"-clear").disabled=busy;src.disabled=busy;target.disabled=busy;
+  const q=queues[bank],items=[...q].map(([slot,recordBytes])=>({slot,recordBytes}));
+  const body=$(bank+"-queue");body.replaceChildren();
+  if(!items.length)body.textContent=t("No changes queued.");
+  for(const {slot,recordBytes} of items){const row=document.createElement("div");row.className="row";const text=document.createElement("span");text.textContent=num(slot+(bank==="user"?1:33))+" ← "+(recordBytes?label(recordBytes):bank==="user"?t("Empty slot"):t("Factory preset"));const remove=document.createElement("button");remove.textContent=t("Remove");remove.disabled=busy;remove.onclick=()=>{q.delete(slot);render();};row.append(text,remove);body.append(row);}
+  let msg=t("Connect FM1 to read and verify device data."),ok=false;
+  if(items.length&&snapshot)try{
+    const plan=bank==="user"?planUserLayout(snapshot,items):planLibraryLayout(snapshot,items);
+    ok=!!(plan.objectIds.length+plan.library.length);
+    msg=ok?t("{0} queued destination(s).",items.length)+" "+t(verified?"Device data verified.":"Refresh device data before writing."):t("No actual changes.");
+    if(ok){const offset=bank==="user"?0:32;const uses=items.flatMap(x=>references(x.slot+offset)?[num(x.slot+offset+1)+": "+references(x.slot+offset)]:[]);if(uses.length)msg+=" "+t("Affected references:")+" "+uses.join("; ")+". ";if(plan.objectIds.includes(0))msg+=" "+t("Current performance will reload after writing.");}
+  }catch(e){msg=t("Blocked:")+" "+diagnostic(e.message);}
+  $(bank+"-impact").textContent=msg;$(bank+"-apply").disabled=!ready()||!ok;
+  rows(bank+"-slots",Array.from({length:bankCount(bank)},(_,i)=>{const ref=i+(bank==="user"?0:32),r=snapshot?.[bank==="user"?"userPresets":"libraryPresets"][i];const pending=queues[bank].has(i),next=slotRecord(bank,i);return [num(ref+1),!snapshot?t("Not inspected"):pending?"→ "+(next?label(next):bank==="user"?t("Empty"):fallback(i)):r?label(r):bank==="user"?t("Empty"):fallback(i),references(ref)||"—"];}));
+}
+function projectName(p){return p?(decodeProject(p).name||t("Saved section"))+" · "+decodeProject(p).refs.filter(r=>r!==255).map(r=>num(r+1)).join(", "):t("Empty");}
+function render(){
+  if(inlineEdit)inlineEdit.finish(false,true);
+  $("library-range").textContent="033–"+num(32+bankCount("library"));
+  $("connection").textContent=dev?dev.name+" · "+t(writable?"Writable":"Read-only"):t(offlineWorkspace?"OFFLINE PERFORMANCE":"Disconnected");
+  $("write-state").textContent=t(busy?"Operation in progress":offlineWorkspace?"Offline editing · No USB writes":!dev?"No verified device data":!writable?"Read-only firmware":verified?"Device data verified · Ready to write":"Refresh device data · Writes locked");
+  $("write-state").dataset.ready=String(ready());
+  $("connect").disabled=busy||!!dev;$("disconnect").disabled=busy||!dev;
+  $("initialize-link").hidden=!needsInitialization;
+  $("initialize-link").onclick=e=>{if(busy){e.preventDefault();return;}dev?.close();dev=null;writable=false;invalidate();};
+  $("backup-capture").disabled=busy||!snapshot;
+  $("backup-refresh").disabled=busy||!dev||needsInitialization;
+  $("backup-summary").textContent=snapshot? t("{0} USER · {1} LIBRARY overrides · {2} saved sections",snapshot.userPresets.filter(Boolean).length,snapshot.libraryPresets.filter(Boolean).length,snapshot.projects.filter(Boolean).length)+" · "+t(verified?"Backup verified":"Device data not verified"):t("No device snapshot.");
+  for(const bank of ["user","library"])sourceControls(bank);
+  $("projects-export").disabled=busy||!snapshot;$("projects-all").disabled=busy||!projectFile;
+  rows("project-rows",Array.from({length:32},(_,i)=>{const c=document.createElement("input");c.type="checkbox";c.checked=selected.has(i);c.disabled=busy||!snapshot||!projectFile||eq(snapshot.projects[i],projectFile.sections[i]);c.onchange=()=>{c.checked?selected.add(i):selected.delete(i);render();};return [pLabel(i),snapshot?projectName(snapshot.projects[i]):t("Not inspected"),projectFile?projectName(projectFile.sections[i]):"—",c];}));
+  let projectOk=false,projectMsg=t("Rename, drag or select project sections to stage changes.");
+  if(snapshot&&projectFile&&selected.size)try{const p=planProjectRestore(snapshot,projectFile,[...selected]);projectOk=!!p.objectIds.length;projectMsg=p.sections.map(pLabel).join(", ")+" · "+t("Presets unchanged.")+(p.detached?" "+t("The live performance becomes unsaved (musical settings unchanged)."):""); }catch(e){projectMsg=t("Blocked:")+" "+diagnostic(e.message);}
+  $("projects-impact").textContent=projectMsg+(projectOk&&!ready()?" "+t("Refresh device data before writing."):"");$("projects-apply").disabled=!ready()||!projectOk;
+  let fullOk=false,fullMsg=t(fullSource?"Connect FM1 and read its data first.":"No source selected.");
+  if(snapshot&&fullSource)try{const p=planFullRestore(snapshot,fullSource);fullOk=!!(p.objectIds.length+p.library.length);fullMsg=t("{0} USER changes · {1} LIBRARY changes · {2} section changes · {3} archive objects.",p.users.length,p.library.length,p.sections.length,p.objectIds.length)+" "+t(p.objectIds.includes(0)?"Current live performance will also be written.":"Current live performance will not be written.")+(p.detached?" "+t("Live performance will be written as unsaved (same musical settings)."):"")+(fullOk?"":" "+t("Already identical; no writes necessary."));}catch(e){fullMsg=t("Blocked:")+" "+diagnostic(e.message);}
+  $("full-impact").textContent=fullMsg+(fullOk&&!ready()?" "+t("Refresh device data before writing."):"");$("full-apply").disabled=!ready()||!fullOk;
+  for(const id of ["user-import","library-import","projects-import","full-import"])$(id).disabled=busy;
+  for(const bank of ["user","library","projects"])renderCollection(bank);
+  $("performance-open").disabled=busy||!!dev||!fullSource;
+  $("performance-close").disabled=busy||!offlineWorkspace;
+  $("performance-save").disabled=busy||!snapshot;
+  $("performance-status").textContent=snapshot?t(offlineWorkspace?"Offline base loaded.":"Device snapshot loaded.")+" "+t("{0} USER · {1} LIBRARY · {2} section edits staged.",queues.user.size,queues.library.size,selected.size):t("Capture FM1 or select a complete source backup and open it offline.");
+}
+function tab(name){for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-selected",String(b.dataset.tab===name));for(const s of document.querySelectorAll("section[id^=tab-]"))s.hidden=s.id!=="tab-"+name;}
+for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>tab(b.dataset.tab);
+async function run(fn,operation=null){
+  if(busy||$("operation").open||$("confirmation").open||$("collection-save-dialog").open)return;
+  if(inlineEdit)inlineEdit.finish(false,true);
+  busy=true;if(operation)beginOperation(operation);
+  try{render();await fn();}catch(e){status(e.message,"error");}
+  finally{busy=false;try{render();}finally{if(operation)finishOperation();}}
+}
+function fileInput(id,fn){$(id).onchange=e=>{const f=e.target.files?.[0];e.target.value="";if(f)run(async()=>fn(JSON.parse(await f.text()),f.name));};}
+function disconnected(connection){
+  if(dev!==connection)return;
+  dev=null;writable=false;needsInitialization=false;snapshot=null;invalidate();clearStaging();
+  if($("confirmation").open)answerConfirmation(false);
+  status("FM1 disconnected. Reconnect to read and verify device data automatically.","error");render();
+}
+$("connect").onclick=()=>run(async()=>{
+  status("Connecting to FM1…");
+  if(offlineWorkspace&&hasEdits())throw Error("Save the complete performance, then close the offline workspace before connecting.");
+  offlineWorkspace=false;clearStaging();invalidate();snapshot=null;
+  let candidate;
+  candidate=await connectLibraryMidi({choosePort:async(choices,initial)=>askConfirmation({title:"Choose FM1 MIDI ports",message:"Select the MIDI input/output pair connected to your FM1.",action:"CONNECT",choices,initial}),onDisconnect:()=>disconnected(candidate)});
+  try{const l=await capability(candidate.request),p=await projectCapability(candidate.request);
+    if(!candidate.connected)throw Error("FM1 disconnected during connection.");
+    dev=candidate;connectedLibraryCount=l.slots;writable=l.writable&&p.writable&&!p.canInitialize;needsInitialization=p.canInitialize&&!p.writable;tab("backup");
+    if(needsInitialization)status("First installation required. Disconnect, then open Initialize storage.");
+    else await readConnectedDevice(candidate);
+  }catch(e){if(dev!==candidate)candidate.close();throw e;}
+},"Connecting FM1");
+$("disconnect").onclick=()=>run(async()=>{dev?.close();dev=null;writable=false;needsInitialization=false;snapshot=null;offlineWorkspace=false;invalidate();clearStaging();status("Disconnected.");});
+$("backup-capture").onclick=()=>{if(snapshot&&!busy){download("mashina-full-fm1-backup.json",snapshot);status("Complete device backup saved locally.","ok");}};
+$("backup-refresh").onclick=()=>run(async()=>{if(dev)await readConnectedDevice(dev);},"Reading FM1 data");
+function apply(fn,name,title){return run(async()=>{if(!dev||!writable||!verified)throw Error("Refresh device data before writing.");const before=verified,connection=dev;invalidate();try{
+    const result=await fn(before);
+    if(dev!==connection||!connection.connected)throw Error("FM1 disconnected during transfer. Reconnect and inspect before another write.");
+    acceptSnapshot(result.after,{checked:true});
+    status("SUCCESS · Device data verified and updated in memory. You can continue editing.","ok");
+  }catch(e){invalidate();snapshot=null;if(e.readback){acceptSnapshot(e.readback);status(t("Transfer stopped. Do not retry automatically. Keep your backup.")+" "+t("Read-back is available via Save complete backup.")+" "+t("Refresh device data before writing again.")+"\n"+t("Original diagnostic details:")+" "+e.message,"error");}else throw Error(t("Transfer stopped. Do not retry automatically. Keep your backup.")+" "+t("Refresh device data before writing again.")+"\n"+t("Original diagnostic details:")+" "+e.message);}},title);}
+for(const bank of ["user","library"]){
+  fileInput(bank+"-import",file=>{
+    if(file?.format==="mashina-full-device")file=validateFullDevice(file);
+    const imported=readCollection(bank,file);
+    const mapped=Array.isArray(file.patches)&&file.patches.length<=96?parseImportedLibrary(file).map(x=>({slot:x.slot,...decodeRecord(x.record)})):[];
+    addCollection(bank,imported);
+    packs[bank]=mapped;
+    pages[bank]=0;$(bank+"-source").value="";status(t("{0} complete sounds imported. Offline collection: {1}. Save collection to keep it.",imported.length,collections[bank].length));
+  });
+  fileInput(bank+"-collection-open",file=>{
+    const imported=readCollection(bank,file);
+    const mapped=Array.isArray(file.patches)&&file.patches.length<=96?parseImportedLibrary(file).map(x=>({slot:x.slot,...decodeRecord(x.record)})):[];
+    if(!confirm("Replace the offline Available presets list with this file? This does not modify FM1 or staged device changes."))return;
+    seedFactory[bank]=false;collections[bank]=[];soundOrigins[bank].clear();
+    addCollection(bank,imported);packs[bank]=mapped;
+    pages[bank]=0;$(bank+"-search").value="";$(bank+"-origin").value="all";$(bank+"-engine").value="";$(bank+"-source").value="";
+    status(t("{0} sounds opened as the complete offline collection.",imported.length),"ok");
+  });
+  $(bank+"-source").onchange=render;$(bank+"-target").onchange=render;
+  $(bank+"-import-all").onclick=()=>run(async()=>{
+    const q=queues[bank];
+    if(bank==="user"){
+      const proposed=proposeUserImport(snapshot,packs[bank],[...q].map(([slot,recordBytes])=>({slot,recordBytes})));
+      proposed.changes.forEach(x=>q.set(x.slot,x.recordBytes));
+      status(t("{0} imported USER sounds queued; {1} already present or queued. Review destinations before applying.",proposed.changes.length,proposed.skipped.length));
+    }else{
+      const staged=new Map(q);
+      for(const p of packs[bank]){
+        if(!Number.isInteger(p.slot)||p.slot<0||p.slot>=bankCount(bank))throw Error("Invalid imported destination");
+        staged.set(p.slot,p.recordBytes);
+      }
+      planLibraryLayout(snapshot,entries(staged));
+      queues[bank]=staged;status("Imported LIBRARY slot mapping queued. Review before applying.");
+    }
+  });
+  $(bank+"-export").onclick=()=>{const offset=bank==="user"?1:33,key=bank==="user"?"userPresets":"libraryPresets";download("mashina-"+bank+"-sounds.json",libraryBackupFile(snapshot[key].flatMap((r,slot)=>r?[{slot,...decodeRecord(r)}]:[]),bank,bankCount(bank)));};
+  $(bank+"-add").onclick=()=>{const p=sources(bank).find(x=>x.id===$(bank+"-source").value),slot=Number($(bank+"-target").value);try{if(p)setPresetChanges(bank,[{slot,recordBytes:p.recordBytes}]);}catch(e){status(e.message,"error");}};
+  $(bank+"-reset").onclick=()=>{try{setPresetChanges(bank,[{slot:Number($(bank+"-target").value),recordBytes:null}]);}catch(e){status(e.message,"error");}};
+  $(bank+"-clear").onclick=()=>{queues[bank].clear();render();};
+  $(bank+"-apply").onclick=async()=>{const q=queues[bank],items=entries(q);
+    const offset=bank==="user"?0:32;const affected=items.flatMap(x=>references(x.slot+offset)?[num(x.slot+offset+1)+": "+references(x.slot+offset)]:[]);
+    const plan=bank==="user"?planUserLayout(snapshot,items):planLibraryLayout(snapshot,items);
+    const refresh=plan.objectIds.includes(0);
+    if(!await askConfirmation({title:bank==="user"?"Write USER changes":"Write LIBRARY changes",message:t("Write {0} queued {1} change(s)? Do not disconnect.",items.length,bank.toUpperCase())+(refresh?" "+t("The current performance will reload with the new sounds. Stop playing before writing."):""),summary:affected.length?t("Affected preset references (saved projects use new sounds on recall; current performance reloads after writing):")+"\n"+affected.join("\n"):"",action:"WRITE"}))return;
+    apply(async before=>{const f=bank==="user"?applyVerifiedUserLayout:applyVerifiedLibraryLayout;const result=await f(dev.request,before,items,progress);q.clear();return result;},"mashina-full-fm1-after-"+bank+".json",bank==="user"?"Writing USER changes":"Writing LIBRARY changes");};
+}
+$("projects-export").onclick=()=>download("mashina-projects-8x4.json",projectsBackup(snapshot.projects));
+fileInput("projects-import",file=>{
+  if(file?.format==="mashina-full-device")file=validateFullDevice(file);
+  const list=readCollection("projects",file);addCollection("projects",list);
+  if(file.format==="mashina-projects-mpr1"||file.format==="mashina-full-device"){
+    projectFile=projectsBackup(file.format==="mashina-full-device"?file.projects:restoreProjectsBackup(file));selected.clear();
+  }
+  pages.projects=0;status(t("{0} projects imported into the offline collection. Drag projects or sections to destination slots.",list.length));
+});
+$("projects-clear").onclick=()=>{selected.clear();projectFile=null;render();};
+$("projects-all").onclick=()=>{if(snapshot&&projectFile)selected=new Set(projectFile.sections.flatMap((r,i)=>eq(r,snapshot.projects[i])?[]:[i]));render();};
+$("projects-apply").onclick=async()=>{const list=[...selected];if(!await askConfirmation({title:"Write PROJECT changes",message:"Write the selected project sections? Existing preset sounds are not changed.",summary:list.map(pLabel).join(", "),action:"WRITE"}))return;apply(async before=>{const result=await applyVerifiedProjectRestore(dev.request,before,projectFile,list,progress);selected.clear();return result;},"mashina-full-fm1-after-projects.json","Writing PROJECT changes");};
+fileInput("full-import",file=>{fullSource=validateFullDevice(file);status("Source complete backup loaded. Review the change counts before writing.");});
+$("performance-save").onclick=()=>{try{
+  const f=composeFullPerformance(snapshot,stagedEdits());
+  download("mashina-complete-performance.json",f);status("Complete performance saved, including staged changes and settings. No device writes.","ok");
+}catch(e){status(t("Cannot save performance:")+" "+diagnostic(e.message),"error");}};
+$("performance-open").onclick=async()=>{
+  if(dev||!fullSource)return;
+  if(offlineWorkspace&&hasEdits()&&!await askConfirmation({title:"Open another performance",message:"This discards the current staged arrangement. Save it first if needed.",action:"OPEN"}))return;
+  clearStaging();invalidate();snapshot=validateFullDevice(structuredClone(fullSource));offlineWorkspace=true;render();tab("user");status("Offline performance loaded. Arrange slots and save the complete performance. No FM1 connection.");
+};
+$("performance-close").onclick=async()=>{
+  if(!offlineWorkspace)return;
+  if(hasEdits()&&!await askConfirmation({title:"Close offline performance",message:"Close the workspace? Unsaved staged changes will be discarded.",action:"CLOSE"}))return;
+  clearStaging();snapshot=null;offlineWorkspace=false;render();status("Offline workspace closed. Collections remain available.");
+};
+$("full-apply").onclick=async()=>{if(!await askConfirmation({title:"Write complete backup",message:"This may replace USER sounds, LIBRARY overrides, projects and settings. Click WRITE to confirm.",action:"WRITE"}))return;apply(before=>applyVerifiedFullRestore(dev.request,before,fullSource,progress),"mashina-full-fm1-after-full-restore.json","Writing complete backup");};
+$("advanced-link").onclick=e=>{if(dev||busy){e.preventDefault();status("Disconnect FM1 before opening the experimental lab.","error");}};
+window.addEventListener("beforeunload",e=>{if(busy){e.preventDefault();e.returnValue="";}else dev?.close();});
+render();
+(async()=>{try{const [a,b]=await Promise.all([fetch("./factory-presets-from-code.json"),fetch("./factory-drum-records.json")]);if(!a.ok||!b.ok)throw Error("Factory catalog unavailable");const catalog=await a.json();factory=factorySourceRecords(catalog,await b.json());for(const p of catalog.presets)engineNames.set(p.engine,p.engineName);for(const size of [32,96]){factoryFallbacksBySize[size]=[];factoryRecordsBySize[size]=[];defaultFactorySelection(catalog,size).forEach((index,i)=>{const p=catalog.presets[index];factoryFallbacksBySize[size][i]=p.name;factoryRecordsBySize[size][i]=factory.find(x=>x.id==="F"+p.factoryIndex&&x.available)?.recordBytes??null;});}const finalResponse=await fetch("./factory-final-library.json");if(!finalResponse.ok)throw Error("Final factory library unavailable");const final=await finalResponse.json();if(final.records.length!==96)throw Error("Invalid final factory geometry");factory=final.records.map((r,i)=>({id:"F"+(i+1),name:String.fromCharCode(...r.slice(4,16)).replace(/\0.*$/,""),engine:r[2],available:true,recordBytes:r}));factoryRecordsBySize[96]=final.records;factoryFallbacksBySize[96]=final.records.map(r=>String.fromCharCode(...r.slice(4,16)).replace(/\0.*$/,""));for(const bank of ["user","library"]){if(seedFactory[bank])addFactorySounds(bank);seedFactory[bank]=false;}render();}catch(e){console.warn(e.message);}})();
+const langSelect=$("library-guide-language");langSelect.value=locale;
+$("library-footer").textContent="MASHINA v1.0 · "+t("USB connection required. Save edited sounds first.");
+$("library-guide").textContent=t("Web Library guide");$("library-guide").href="./guide.html?lang="+locale;
+langSelect.onchange=async()=>{const next=langSelect.value;langSelect.value=locale;
+  if(dev||busy||$("operation").open||$("confirmation").open||$("collection-save-dialog").open){status("Disconnect FM1 before changing language.","error");return;}
+  if(!await askConfirmation({title:"Language",message:"Switching language reloads the page. Save offline collections and pending changes first. Continue?",action:"OPEN"}))return;
+  const u=new URL(location.href);u.searchParams.set("lang",next);location.assign(u.href);
+};
+</script></main></body></html>
