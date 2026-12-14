@@ -1,0 +1,34 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {decodePattern,decodeSong,resolvePattern,resolveSong,exportPatternMidi,exportSongMidi,defaultRoutes} from "../generative/wire.mjs";
+import {encodeMidi} from "../generative/midi.mjs";
+const [a,b,s]=process.argv.slice(2).map(p=>new Uint8Array(readFileSync(p)));
+assert.equal(a[32],9); // delta-coded first and drum tracks; fixed second
+const p=decodePattern(a),song=decodeSong(s);
+assert.equal(p.name,"Alpha");assert.equal(p.bpm,90);assert.equal(p.lengthTicks,480);
+assert.deepEqual(p.tracks[0],[{start:0,dur:120,pitch:60,vel:100},{start:120,dur:120,pitch:60,vel:90}]);
+assert.deepEqual(p.tracks[1],[{start:240,dur:240,pitch:65,vel:80}]);
+assert.deepEqual(song.rows,[{pattern:1,repeat:2,bpm:0,transpose:0},{pattern:2,repeat:1,bpm:60,transpose:12}]);
+const patterns=new Map([[1,a],[2,b]]),routes=defaultRoutes();
+routes[1].mute=true;
+const out=resolveSong(s,patterns,routes);
+assert.equal(out.lengthTicks,3360);
+assert.deepEqual(out.tempos,[{at:0,bpm:120},{at:960,bpm:60},{at:1680,bpm:120},{at:2640,bpm:60}]);
+assert.deepEqual(out.meters,[{at:0,beats:1,unit:4},{at:960,beats:3,unit:8},{at:1680,beats:1,unit:4},{at:2640,beats:3,unit:8}]);
+assert.equal(out.tracks[0].notes.length,12);
+assert.deepEqual(out.tracks[0].notes.filter(n=>n.pitch===79).map(n=>n.start),[960,1080,2640,2760]);
+assert.equal(out.tracks[1].notes.length,0);assert.equal(out.tracks[3].notes.length,6);
+assert(out.tracks[3].notes.every(n=>n.pitch===36));
+assert.deepEqual(exportSongMidi(s,patterns,routes),encodeMidi(out));
+assert.deepEqual(exportPatternMidi(a),encodeMidi(resolvePattern(a)));
+assert.equal(new TextDecoder().decode(exportSongMidi(s,patterns,routes,0).subarray(0,4)),"MThd");
+const loop=s.slice();loop[3]=1;
+assert.equal(resolveSong(loop,patterns).lengthTicks,1680);
+assert.equal(resolveSong(loop,patterns,defaultRoutes(),{passes:3}).lengthTicks,5040);
+assert.throws(()=>resolveSong(s,new Map([[1,a]])),/missing pattern/);
+assert.throws(()=>resolveSong(s,patterns,routes,{maxNotes:1}),/note budget/);
+for(let i=0;i<a.length;i++)assert.throws(()=>decodePattern(a.subarray(0,i)),RangeError);
+for(let i=0;i<s.length;i++)assert.throws(()=>decodeSong(s.subarray(0,i)),RangeError);
+const bad=a.slice();bad[33]=1;assert.throws(()=>decodePattern(bad),RangeError);
+console.log("C/JS wire parity, static pattern/song MIDI, tempo, meter, repeats, drum mapping and invalid records passed");
