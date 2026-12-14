@@ -2,7 +2,7 @@ name: GENERATIVE portable composition tests
 on:
   push:
     branches: [main]
-    paths: ['generative/**', 'tests/generative_compose_test.c', 'tests/generative_midi_test.mjs', 'tests/generative_pattern_test.c', 'tests/generative_profile_test.c', '.github/workflows/generative-core.yml']
+    paths: ['generative/**', 'tests/generative_compose_test.c', 'tests/generative_midi_test.mjs', 'tests/generative_pattern_test.c', 'tests/generative_profile_test.c', 'tests/generative_transport_test.c', 'tests/generative_dsp_probe.c', '.github/workflows/generative-core.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,3 +25,21 @@ jobs:
         run: |
           cc -std=c99 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all tests/generative_profile_test.c -o /tmp/generative-profile
           /tmp/generative-profile
+      - name: Validate four-track playback transport
+        run: |
+          cc -std=c99 -O2 -Wall -Wextra -Werror -Wno-unused-function -fsanitize=address,undefined -fno-sanitize-recover=all tests/generative_transport_test.c -o /tmp/generative-transport
+          /tmp/generative-transport
+  dsp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install Pillow numpy fonttools Markdown
+      - name: Generate inherited DSP tables
+        run: python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+      - name: Render generated notes through inherited DSP
+        run: |
+          cc -O1 -w -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_SYNTH_ONLY=0 -DMASHINA_HOST_TEST=1 -Ibuild/gen -Ifirmware/src tests/generative_dsp_probe.c -lm -o /tmp/generative-dsp
+          /tmp/generative-dsp
