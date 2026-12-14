@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MASHINA GENERATIVE · Web Library</title>
+<style>
+:root{color-scheme:dark;--bg:#131619;--panel:#20252a;--line:#39434b;--text:#e3e8eb;--muted:#a4afb6;--accent:#84d5b7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px}h1{font-size:clamp(20px,4vw,30px);margin:0}h2{font-size:17px;margin:0 0 12px}
+p{margin:8px 0}small,.muted{color:var(--muted)}section{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:16px;margin:16px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}button,select,input{font:inherit;color:var(--text);background:#293137;border:1px solid #53616a;border-radius:5px;padding:8px 12px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}button.primary{color:#10251e;background:var(--accent);border-color:var(--accent);font-weight:650}
+label{display:inline-flex;gap:7px;align-items:center}select{min-width:120px}input[type=checkbox]{accent-color:var(--accent)}progress{width:100%;height:12px;accent-color:var(--accent)}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--accent)}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px 7px;border-bottom:1px solid var(--line)}th{font-size:12px;color:var(--muted);text-transform:uppercase}tr:last-child td{border-bottom:0}td:nth-child(3){overflow-wrap:anywhere}details{margin-top:12px}a{color:var(--accent)}
+@media(max-width:520px){main{padding:12px}section{padding:12px}.row{gap:7px}button{padding:9px}td,th{padding:8px 5px}.detail{display:none}}
+</style>
+</head><body><main>
+<h1>MASHINA GENERATIVE</h1><p class="muted">Web Library · musical objects, project backups and MIDI</p>
+<section><h2>Device</h2>
+<p class="muted">Connect FM1 over USB in a Web MIDI-capable browser with SysEx permission. Stop playback. Initialize blank storage explicitly on FM1 if necessary.</p>
+<div class="row"><button id="ports">Enable MIDI</button><label>Input <select id="input"></select></label><label>Output <select id="output"></select></label><button id="connect" class="primary">Connect</button><button id="disconnect">Disconnect</button><button id="refresh">Refresh</button></div>
+<p id="status" role="status" aria-live="polite">Not connected. You can open a backup for offline MIDI export.</p><progress id="progress" max="1" value="0"></progress><p id="capacity" class="muted"></p>
+</section>
+<section><h2>Library</h2><div class="row"><label>View <select id="filter"><option value="0">All objects</option><option value="1">Patterns</option><option value="2">Songs</option><option value="3">Profiles</option><option value="4">Sounds</option><option value="5">Projects</option></select></label><button id="all">Select visible</button><button id="none">Clear selection</button><button id="export" class="primary">Export selected + dependencies</button><button id="backup">Backup all</button></div>
+<p class="muted" id="summary"></p><div class="scroll"><table><thead><tr><th>Pick</th><th>Type / ID</th><th>Name</th><th class="detail">Details</th><th>Bytes</th></tr></thead><tbody id="objects"></tbody></table></div></section>
+<section><h2>Import / restore</h2><div class="row"><input id="bundle" type="file" accept=".generative,.json,application/json"><button id="open">Open offline</button><button id="restore" class="primary">Add to FM1</button></div><p class="muted">Restore always creates new objects and remaps internal references. A multi-object restore is not atomic; already completed objects remain saved if interrupted. No existing records are erased.</p></section>
+<section><h2>MIDI export</h2><p class="muted">Select exactly one pattern or song. Choose the saved project whose sound routing should be used. Export uses static notes, not regenerated material. Loop songs export a finite number of passes.</p><div class="row"><label>Routing <select id="routes"><option value="0">Default 1 / 2 / 3 / 10 (T4 drums)</option></select></label><label>Format <select id="midtype"><option value="1">Type 1</option><option value="0">Type 0</option></select></label><label>Song passes <input id="passes" type="number" min="1" max="127" placeholder="Saved / 1" style="width:110px"></label><button id="midiExport">Export MIDI</button></div></section>
+<section><h2>MIDI import</h2><div class="row"><input id="midfile" type="file" accept=".mid,.midi,audio/midi"><button id="inspect">Inspect MIDI</button></div>
+<div id="mapping"></div><p><label><input type="checkbox" id="round">Allow timing / tempo rounding</label> <label><input type="checkbox" id="lossy">Allow unsupported expression to be omitted</label></p>
+<div class="row"><button id="midImport">Import pattern to FM1</button><button id="midBundle">Save as pattern bundle</button></div><p class="muted">One fixed-tempo, fixed-meter pattern, up to 32 bars and 256 notes per track. Map source tracks/channels explicitly. MIDI does not contain GENERATIVE sound presets.</p></section>
+<p class="muted">Development preview. Hardware USB transfer not yet verified. No installer is provided here.</p>
+</main><script type="module" src="./generative-library.mjs"></script></body></html>
