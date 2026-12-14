@@ -2631,16 +2631,16 @@ static void ui_draw(void)
         unsigned sub=pg+1u,total=gui_pages[gui_page];
         title[n++]=' ';if(sub>=10)title[n++]=(char)('0'+sub/10);title[n++]=(char)('0'+sub%10);
         title[n++]='/';if(total>=10)title[n++]=(char)('0'+total/10);title[n++]=(char)('0'+total%10);title[n]=0;
-        draw_text_line(4,27,192,&AF_M,title,T_THEME,T_BG,0);
+        draw_text_line(4,27,192,&AF_M,title,T_TEXT,T_BG,0);
         char track[3]={'T',(char)('1'+t),0};
-        draw_text_line(198,27,38,&AF_M,track,T_THEME,T_BG,1);
+        draw_text_line(198,27,38,&AF_M,track,T_TEXT,T_BG,1);
     }
     int controls_change=change||old_run!=gr_running;
     unsigned bat=batt_shown(),load=head_load();
     if(change||old_batt!=bat||old_load!=load||old_run!=gr_running||old_dirty!=dirty){
         cv_begin(240,22,T_BG);
         cv_text(4,3,&AF_S,"MASHINA GENERATIVE",T_TEXT);
-        cv_text(147,3,&AF_S,gr_running?"PLAY":dirty?"EDIT":"READY",T_THEME);
+        cv_text(147,3,&AF_S,gr_running?"PLAY":dirty?"EDIT":"READY",T_TEXT);
         draw_load(200);draw_battery(222);cv_blit(0,0);lcd_sync();
         old_batt=(uint8_t)bat;old_load=(uint8_t)load;old_run=gr_running;old_dirty=(uint8_t)dirty;
     }
@@ -2669,7 +2669,7 @@ static void ui_draw(void)
         cv_rect(0,0,56,135,T_SURF);
         cv_text(ink_in(&AF_S,v.label,56),6,&AF_S,v.label,T_TEXT);
         const aafont_t *vf=text_w(&AF_M,value)>52?&AF_S:&AF_M;
-        cv_text(ink_in(vf,value,56),25,vf,value,T_THEME);
+        cv_text(ink_in(vf,value,56),25,vf,value,T_TEXT);
         if(v.max>v.min){
             unsigned fill=v.hex?(v.value>>24)*67u/255u:(v.value-v.min)*67u/(v.max-v.min);
             cv_rect(10,48,36,67,T_RAISE);if(fill)cv_rect(10,115-fill,36,fill,T_THEME);
@@ -2677,9 +2677,9 @@ static void ui_draw(void)
         char key[9]={'K',(char)('1'+k),' ',0};
         int editable=gui_knob_editable(k,v);
         const char *suffix=editable?(gr_running?"HOLD":"EDIT"):"--";
-        memcpy(key+3,suffix,strlen(suffix)+1);
+        unsigned z=0;do{key[3+z]=suffix[z];}while(suffix[z++]);
         if(text_w(&AF_S,key)>54)key[2]=0;
-        cv_text(ink_in(&AF_S,key,56),120,&AF_S,key,editable&&!gr_running?T_TEXT:T_MID);
+        cv_text(ink_in(&AF_S,key,56),120,&AF_S,key,T_MID);
         cv_blit(2+60*k,51);lcd_sync();
     }
     unsigned cursor=gui_page==GUI_NOTE?gui_note_clamp(t):0;
@@ -2714,14 +2714,21 @@ static void ui_draw(void)
 #endif
         /* Three compact rows below the cards. Split each row into fixed
          * columns so navigation hints don't collide with note/row status. */
-        draw_text_line(3,188,111,&AF_S,gr_running?"SELECT: LOCK":gui_select_hint(),T_TEXT,T_BG,0);
-        draw_text_line(115,188,122,&AF_S,gui_algo_hint(),T_TEXT,T_BG,2);
+        draw_text_line(3,188,111,&AF_S,gr_running?"SELECT: LOCK":gui_select_hint(),T_MID,T_BG,0);
+        draw_text_line(115,188,122,&AF_S,gui_algo_hint(),T_MID,T_BG,2);
         const char *preset=gui_presets_hint();
         if(gr_running&&(gui_page==GUI_SOUND||gui_page==GUI_NOTE))preset="PRESETS: LOCK";
-        draw_text_line(3,205,145,&AF_S,preset,T_TEXT,T_BG,0);
-        draw_text_line(149,205,88,&AF_S,footer,T_MID,T_BG,2);
+        draw_text_line(3,205,145,&AF_S,preset,T_MID,T_BG,0);
+        draw_text_line(149,205,88,&AF_S,footer,T_TEXT,T_BG,2);
         if(gr_running&&!gr_error)msg="PLAY: STOP / EDIT LOCKED";
-        draw_text_line(0,223,240,&AF_S,msg,T_THEME,T_BG,1);
+        /* Ordinary instructions are secondary; extra actions and warnings
+         * receive the accent, without colouring normal parameter values. */
+        int extra=gr_error||gui_page==GUI_NOTE||gui_page==GUI_ACTION||gui_page==GUI_SONG||
+            (gui_page==GUI_DB&&db);
+#if GR_NATIVE_SONG && !FELUCCA_OTA
+        extra|=armed;
+#endif
+        draw_text_line(0,223,240,&AF_S,msg,extra?T_THEME:T_MID,T_BG,1);
         old_error=gr_error;old_db=db;
     }
 #else

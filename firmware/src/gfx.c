@@ -195,6 +195,7 @@ static void palette_set(uint32_t i)
     ux.rec = UI_REC_DARK;
 #if MASHINA_GENERATIVE_PLATFORM
     /* Crimson red #ED4358, deliberately distinct from DRUMS orange-red. */
+    ux.text=RGB(255,255,255);ux.mid=RGB(160,160,160);
     ux.theme=RGB(237,67,88);ux.accent=RGB(255,104,119);
     ux.sel=ux.theme;ux.tint=ux_mix(ux.surf,ux.theme,16);
 #endif

@@ -20,3 +20,6 @@ All panel buttons and keys use dim idle illumination; the selected page, held bu
 
 ### On-screen navigation help
 Every normal page now has a persistent small-font navigation footer: SELECT shows TRACK, ID (library), or ROW (song); ALGORITHM shows PAGE when there are subpages; PRESETS shows FACTORY (sound) or NOTE (note editor), otherwise --. Each parameter card shows its K number with EDIT when adjustable and -- for unused/read-only fields. During playback the editable fields are marked HOLD and the footer indicates controls are locked until playback stops. Note/row numbers remain visible alongside the navigation help. Verify readability on the physical 240×240 LCD; bar height is reduced to make room without reducing parameter value font size.
+
+### Text and accent hierarchy
+Normal titles, track indicators, parameter names and values, transport status and note/row numbers are white. Small encoder hints and ordinary control instructions are muted gray (#A0A0A0). Crimson (#ED4358) remains the gauge fill and is reserved in text for contextual extra actions and warnings. No change to the control assignments.
