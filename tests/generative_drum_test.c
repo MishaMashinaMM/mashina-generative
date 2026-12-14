@@ -32,7 +32,18 @@ int main(void){
     for(unsigned i=0;i<GD_VOICES;i++)assert(!a.hit[i].active||a.hit[i].pad!=GD_OH);
     for(unsigned i=0;i<100;i++)assert(gd_trigger(&a,&kit,49,90));
     assert(gd_render(&a,x,32)<=GD_VOICES);
-    kit.pad[0].pan=0;gd_init(&a,1);assert(gd_trigger(&a,&kit,36,110));
+    gd_init(&a,11);gd_default(&kit,0);
+    assert(gd_trigger_on(&a,&kit,0,46,100)&&gd_trigger_on(&a,&kit,2,46,100));
+    assert(gd_trigger_on(&a,&kit,0,42,100));gd_render(&a,x,32);
+    unsigned other=0;
+    for(unsigned i=0;i<GD_VOICES;i++)if(a.hit[i].active&&a.hit[i].pad==GD_OH){
+        assert(a.hit[i].track==2);other++;
+    }
+    assert(other==1);
+    gd_acoustic(&kit);assert(gd_valid(&kit)&&kit.pad[GD_SNARE].model==GD_AC);
+    assert(!gd_trigger_on(&a,&kit,1,38,100));
+    assert(gd_trigger_on(&a,&kit,1,51,100));
+    gd_default(&kit,0);kit.pad[0].pan=0;gd_init(&a,1);assert(gd_trigger(&a,&kit,36,110));
     gd_render(&a,x,32);for(unsigned i=0;i<32;i++)assert(x[2*i+1]==0);
     printf("Unified 16-pad classic prototype: all 48 kit sounds, isolated state, GM map and choke passed; hit=%zu, pool=%zu bytes\n",sizeof(gd_hit),sizeof(gd_engine));
     return 0;

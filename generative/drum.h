@@ -9,15 +9,16 @@
 #include <string.h>
 #define GD_PADS 16u
 #define GD_VOICES 12u
+#define GD_TRACKS 4u
 #define GD_BLOCK 32u
 enum { GD_KICK, GD_SNARE, GD_CLAP, GD_RIM, GD_CH, GD_OH, GD_PEDAL, GD_RIDE,
        GD_CRASH, GD_SPLASH, GD_LT, GD_MT, GD_HT, GD_COWBELL, GD_SHAKER, GD_CLAVE };
-enum { GD_808=8, GD_909=9 };
+enum { GD_AC=7, GD_808=8, GD_909=9 };
 typedef struct {uint8_t model,kind,level,pan,edit[UD_CLASSIC_COUNT];} gd_pad;
 typedef struct {gd_pad pad[GD_PADS];} gd_kit;
 typedef struct {
     ud_classic_state_t state;
-    uint8_t active,pad,model,level,pan,fade;
+    uint8_t active,pad,model,level,pan,fade,track;
     uint32_t age;
 } gd_hit;
 typedef struct {gd_hit hit[GD_VOICES];uint32_t serial,seed;} gd_engine;
@@ -47,11 +48,26 @@ static void gd_natural(gd_kit *k){
     k->pad[GD_RIDE].edit[1]=80;k->pad[GD_CRASH].edit[1]=76;
     k->pad[GD_OH].edit[1]=55;k->pad[GD_CH].level=84;
 }
+/* AC body voicings are delegated to the inherited synth allocator.
+ * Native AC kind values: kick, snare, low/mid/high tom. */
+static int gd_ac_kind(unsigned pad){
+    switch(pad){case GD_KICK:return 0;case GD_SNARE:return 1;
+    case GD_LT:return 6;case GD_MT:return 7;case GD_HT:return 8;default:return -1;}
+}
+static void gd_acoustic(gd_kit *k){
+    gd_natural(k);
+    for(unsigned i=0;i<GD_PADS;i++){
+        int kind=gd_ac_kind(i);
+        if(kind>=0){k->pad[i].model=GD_AC;k->pad[i].kind=(uint8_t)kind;}
+    }
+}
 static int gd_valid(const gd_kit *k){
     if(!k)return 0;
     for(unsigned i=0;i<GD_PADS;i++){
         const gd_pad *p=&k->pad[i];
-        if((p->model!=GD_808&&p->model!=GD_909)||p->kind>=16||p->level>127||p->pan>127)return 0;
+        if(p->level>127||p->pan>127)return 0;
+        if(p->model==GD_AC){if((int)p->kind!=gd_ac_kind(i))return 0;}
+        else if((p->model!=GD_808&&p->model!=GD_909)||p->kind>=16)return 0;
         for(unsigned j=0;j<UD_CLASSIC_COUNT;j++)if(p->edit[j]>127)return 0;
     }return 1;
 }
@@ -63,11 +79,11 @@ static uint32_t gd_rng(gd_engine *e){
 /* Core-0 foreground/audio owner only: imported setup scratch is shared.
  * A closed or pedal hat chokes open hats with a one-block fade.
  * Pool exhaustion prefers releasing/choked hits, then the oldest hit. */
-static int gd_trigger(gd_engine *e,const gd_kit *k,unsigned note,unsigned velocity){
+static int gd_trigger_on(gd_engine *e,const gd_kit *k,unsigned track,unsigned note,unsigned velocity){
     unsigned i,pad=gd_index(note),slot=GD_VOICES;
-    if(!e||!gd_valid(k)||pad==GD_PADS||!velocity||velocity>127)return 0;
+    if(!e||track>=GD_TRACKS||!gd_valid(k)||pad==GD_PADS||!velocity||velocity>127||k->pad[pad].model==GD_AC)return 0;
     if(pad==GD_CH||pad==GD_PEDAL)for(i=0;i<GD_VOICES;i++)
-        if(e->hit[i].active&&e->hit[i].pad==GD_OH)e->hit[i].fade=1;
+        if(e->hit[i].active&&e->hit[i].track==track&&e->hit[i].pad==GD_OH)e->hit[i].fade=1;
     for(i=0;i<GD_VOICES;i++)if(!e->hit[i].active){slot=i;break;}
     if(slot==GD_VOICES){
         uint32_t oldest=0;
@@ -80,10 +96,13 @@ static int gd_trigger(gd_engine *e,const gd_kit *k,unsigned note,unsigned veloci
     {
         gd_hit *v=&e->hit[slot];const gd_pad *p=&k->pad[pad];
         memset(v,0,sizeof *v);v->pad=(uint8_t)pad;v->model=p->model;v->level=p->level;v->pan=p->pan;
-        v->age=++e->serial;v->active=1;
+        v->age=++e->serial;v->active=1;v->track=(uint8_t)track;
         if(p->model==GD_808)ud_classic_start8(&v->state,p->kind,velocity,gd_rng(e),p->edit,0);
         else ud_classic_start9(&v->state,p->kind,velocity,gd_rng(e),p->edit,0);
     }return 1;
+}
+static int gd_trigger(gd_engine *e,const gd_kit *k,unsigned note,unsigned velocity){
+    return gd_trigger_on(e,k,0,note,velocity);
 }
 static unsigned gd_render(gd_engine *e,int32_t *stereo,unsigned n){
     unsigned i,j,live=0;
