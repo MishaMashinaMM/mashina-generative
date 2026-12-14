@@ -6,7 +6,10 @@
 #ifndef GENERATIVE_DRUM_H
 #define GENERATIVE_DRUM_H
 #include "../firmware/src/classic/classic_api.h"
+/* The target single translation unit already supplies freestanding libc. */
+#if !defined(MASHINA_GENERATIVE_TARGET) || !MASHINA_GENERATIVE_TARGET
 #include <string.h>
+#endif
 #define GD_PADS 16u
 #define GD_VOICES 12u
 #define GD_TRACKS 4u

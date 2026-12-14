@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: GENERATIVE target compile audit (no installer)
+on:
+  push:
+    branches: [main]
+    paths: ['firmware/**','generative/drum.h','tools/build.py','.github/workflows/generative-target.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  target:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.jieli
+          key: jieli-ac79-v1.2.1-toolchain
+      - name: Setup target compiler and source assets
+        run: |
+          python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1 Markdown==3.9
+          test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
+          sh tools/fetch_ble_experiment.sh
+          python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+      - name: Compile application and report linked memory (never package)
+        env:
+          JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
+          MASHINA_GENERATIVE_PLATFORM: '1'
+          MASHINA_GENERATIVE_HYBRID: '1'
+          MASHINA_GENERATIVE_TARGET: '1'
+          MASHINA_BLE_EXPERIMENT: '1'
+          FELUCCA_LIB96: '1'
+          FELUCCA_LIB32: '1'
+          FELUCCA_LIB32_WRITE: '1'
+          FELUCCA_PROJECT_REFS: '1'
+          FELUCCA_PROJECT_REFS_WRITE: '1'
+          FELUCCA_PROJECT_REFS_FORMAT: '1'
+          FELUCCA_CLEAN_INSTALL_LAYOUT: '1'
+          FELUCCA_PUBLIC_LAYOUT: '1'
+          FELUCCA_INITIALIZED_UPDATE: '0'
+          FELUCCA_FLASH_DIAG: '0'
+          FELUCCA_FLASH: '1'
+          FELUCCA_OTA: '1'
+          FELUCCA_NO_SEQUENCER: '1'
+        run: |
+          set -o pipefail
+          mkdir -p measurements
+          python3 - <<'PY' 2>&1 | tee measurements/target.log
+          import sys
+          sys.path.insert(0,"tools")
+          import build as b
+          b.VERSION="generative-audit"
+          b.generate()
+          img,syms,dis,rt=b.build_app()
+          errors,notes=b.check(img,syms,dis,rt)
+          errors+=b.mmio_check()
+          for n in notes: print("OK",n)
+          for e in errors: print("FAIL",e)
+          print("APP_FLASH_BYTES",len(img),"FREE_BYTES",b.APP_SLOT-len(img))
+          sections=b.tc("common/bin/objdump","-h",b.OUT/"felucca.elf")
+          print(sections)
+          (b.SRC/"measurements"/"sections.txt").write_text(sections)
+          (b.SRC/"measurements"/"symbols.txt").write_text(syms)
+          if errors: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generative-target-audit-text-only
+          path: measurements/
+          if-no-files-found: warn

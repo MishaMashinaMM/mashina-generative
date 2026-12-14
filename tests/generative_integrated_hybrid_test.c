@@ -36,6 +36,16 @@ static void reset(void){
 }
 int main(void){
     gd_kit kit;gd_acoustic(&kit);reset();
+#if MASHINA_GENERATIVE_PLATFORM
+    assert(NPART==4&&NENG_SHOWN==4);
+    for(unsigned e=0;e<NENGINES;e++){
+        int ok=e==ENGI_ANALOG||e==ENGI_FM6||e==ENGI_LOFI||e==ENGI_DRUMAC;
+        assert(!!eng_ok(e)==ok);
+        assert(ok?ENGINES[e]!=&ENG_GONE:ENGINES[e]==&ENG_GONE);
+        assert(ok?eng_idx(e)==e:eng_idx(e)==ENGI_ANALOG);
+    }
+    for(unsigned t=0;t<NPART;t++)assert(eng_ok(TRK_DEF[t][0]));
+#endif
     assert(gh_set_kit(&trk[0],&kit)&&gh_set_kit(&trk[1],&kit));
     /* Test exact GM, independent hat choking, per-hit ownership. */
     trk_note_on(&trk[0],46,100);trk_note_on(&trk[1],46,100);render();

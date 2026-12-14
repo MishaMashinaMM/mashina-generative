@@ -47,6 +47,11 @@ static const engine_t ENG_GONE = {
 
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
+#if MASHINA_GENERATIVE_PLATFORM
+    &ENG_ANALOG,&ENG_GONE,&ENG_GONE,&ENG_LOFI,&ENG_GONE,&ENG_GONE,&ENG_GONE,
+    &ENG_GONE,&ENG_GONE,&ENG_GONE,&ENG_GONE,&ENG_GONE,&ENG_FM6,&ENG_GONE,
+    &ENG_GONE,&ENG_GONE,&ENG_GONE,&ENG_GONE,&ENG_GONE,&ENG_DRUMAC,&ENG_GONE
+#else
     &ENG_ANALOG,                 /* 0 */
     &ENG_GONE,                   /* 1: reserved */
     &ENG_PHASE,                  /* 2 */
@@ -84,10 +89,17 @@ static const engine_t *const ENGINES[NENGINES] = {
 #else
     &ENG_DRUMIND,                /* 20: append-only industrial percussion */
 #endif
+#endif
 };
 
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
-static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES && !eng_retired_drum(e) ? e : 0u; }
+static inline uint32_t eng_idx(uint32_t e) {
+#if MASHINA_GENERATIVE_PLATFORM
+    return e<NENGINES&&!eng_gone(e)?e:0u;
+#else
+    return e < NENGINES && !eng_retired_drum(e) ? e : 0u;
+#endif
+}
 
 /* Factory preset global browsing order and PROGRAM CHANGE numbering.
  * ANALOG is first: its 20 imported user-bank sounds occupy global positions
@@ -96,6 +108,9 @@ static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES && !eng_retired
  * sounds; it does change Program Change mappings and the rest of the factory
  * list's global positions. */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
+#if MASHINA_GENERATIVE_PLATFORM
+    ENGI_ANALOG, ENGI_FM6, ENGI_LOFI, ENGI_DRUMAC
+#else
     ENGI_ANALOG,                 /* global factory positions 1..20: imported ANALOG sounds */
 #if !MASHINA_SYNTH_ONLY
     ENGI_DRUM,                   /* DRUM (DRUM-X) */
@@ -116,6 +131,7 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #endif
 #if !MASHINA_SYNTH_ONLY
     ENGI_DRUMIND,                /* append: keep all previous Program Changes */
+#endif
 #endif
 };
 
@@ -190,6 +206,14 @@ static const struct {
  * power_sound_of: no DIST CHOR DLY REV send, the effects are the player's to add) */
 #define TRK_PR_VOICE 9u          /* SINGER EN (eng_formant.c FORMANT_PRESETS) */
 #define TRK_PR_ANALOG 14u        /* FAT BASS (eng_analog.c) */
+#if MASHINA_GENERATIVE_PLATFORM
+static const uint8_t TRK_DEF[NPART][3] = {
+    {ENGI_ANALOG,TRK_PR_ANALOG,0},{ENGI_FM6,0,0},{ENGI_LOFI,0,0},{ENGI_DRUMAC,0,0}
+};
+static const uint8_t TRK_OLD[NPART][3] = {
+    {ENGI_ANALOG,TRK_PR_ANALOG,0},{ENGI_FM6,0,0},{ENGI_LOFI,0,0},{ENGI_DRUMAC,0,0}
+};
+#else
 static const uint8_t TRK_DEF[NPART][3] = {
 #if MASHINA_SYNTH_ONLY
     {ENGI_ANALOG,0,0},
@@ -202,5 +226,6 @@ static const uint8_t TRK_DEF[NPART][3] = {
  * (project.c proj_new_tracks, PROJ_DEF_SOUND: format 1's tracks 2..4, a 4-track format's T5 / T6): never change it.
  * ANALOG ACID, FM6 PAD (was DIGITAL PAD), LOFI PULSE LD (3: BYTE first), DRUM KIT; (JIANT 0.6) PHASE's first, WHEEL's first */
 static const uint8_t TRK_OLD[NPART][3] = {{0, 4, 0}, {ENGI_FM6, 4, 0}, {3, 3, 0}, {ENGI_DRUM, 0, 0}, {2, 0, 0}, {7, 0, 0}};
+#endif
 static uint32_t trk_old_engine(uint32_t i) { return TRK_OLD[i % NPART][0]; }
 static uint32_t trk_def_engine(uint32_t i) { return TRK_DEF[i % NPART][0]; }

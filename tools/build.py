@@ -241,7 +241,8 @@ def build_app():
                  "FELUCCA_FLASH_DIAG", "FELUCCA_LIB32", "FELUCCA_LIB32_WRITE", "FELUCCA_LIB96",
                  "FELUCCA_PROJECT_REFS", "FELUCCA_PROJECT_REFS_WRITE",
                  "FELUCCA_PROJECT_REFS_FORMAT", "FELUCCA_CLEAN_INSTALL_LAYOUT",
-                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT", "MASHINA_CLEAN_PREVIEW"):
+                 "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT", "MASHINA_CLEAN_PREVIEW",
+                 "MASHINA_GENERATIVE_PLATFORM", "MASHINA_GENERATIVE_HYBRID", "MASHINA_GENERATIVE_TARGET"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -280,13 +281,22 @@ def build_app():
             tc("cc", *cf, "-Xclang", "-disable-llvm-optzns", "-c", OUT / "felucca_hot.ll", "-o", OUT / "felucca.o")
         else:
             tc("cc", *cf, "-c", OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
+    classic_objects = []
+    if os.environ.get("MASHINA_GENERATIVE_HYBRID") == "1":
+        for model in ("808","909"):
+            obj=OUT / f"classic{model}.o"
+            tc("cc","-mcpu=r3","-mfprev1","-ffp-contract=off","-Os","-ffunction-sections",
+               "-fdata-sections","-fno-builtin","-fno-strict-aliasing",
+               "-Ibuild/upstream-x0x/firmware/src/dsp","-Ibuild/classic-gen",
+               "-Ifirmware/src/classic","-c",FW/"src"/"classic"/f"classic{model}_hit.c","-o",obj)
+            classic_objects.append(obj)
     elf = OUT / "felucca.elf"
     # The firmware is a single translation unit built with -ffunction-sections.
     # Discard unreachable functions and data before enforcing the FM1 XIP slot.
     # crt0 and RAM code roots are explicitly KEEP'd by app.ld; test the
     # resulting image with host and WebAssembly suites before physical flash.
     tc("pi32v2/bin/ld", "--gc-sections", "-T", FW / "app.ld", OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
-       OUT / "felucca.o", "-o", elf)
+       OUT / "felucca.o", *classic_objects, "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
