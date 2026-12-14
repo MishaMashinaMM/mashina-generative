@@ -2635,6 +2635,7 @@ static void ui_draw(void)
         char track[3]={'T',(char)('1'+t),0};
         draw_text_line(198,27,38,&AF_M,track,T_THEME,T_BG,1);
     }
+    int controls_change=change||old_run!=gr_running;
     unsigned bat=batt_shown(),load=head_load();
     if(change||old_batt!=bat||old_load!=load||old_run!=gr_running||old_dirty!=dirty){
         cv_begin(240,22,T_BG);
@@ -2645,7 +2646,7 @@ static void ui_draw(void)
     }
     for(unsigned k=0;k<4;k++){
         gui_field v=gui_get(k);
-        if(!change&&v.label==old[k].label&&v.name==old[k].name&&v.value==old[k].value&&v.min==old[k].min&&v.max==old[k].max)continue;
+        if(!controls_change&&v.label==old[k].label&&v.name==old[k].name&&v.value==old[k].value&&v.min==old[k].min&&v.max==old[k].max)continue;
         old[k]=v;
         char b[20];const char *value=v.name;
         if(!value){
@@ -2664,17 +2665,21 @@ static void ui_draw(void)
             else fmt_int(b,(int32_t)v.value);
             value=b;
         }
-        cv_begin(56,150,T_BG);
-        cv_rect(0,0,56,150,T_SURF);
+        cv_begin(56,135,T_BG);
+        cv_rect(0,0,56,135,T_SURF);
         cv_text(ink_in(&AF_S,v.label,56),6,&AF_S,v.label,T_TEXT);
         const aafont_t *vf=text_w(&AF_M,value)>52?&AF_S:&AF_M;
         cv_text(ink_in(vf,value,56),25,vf,value,T_THEME);
         if(v.max>v.min){
-            unsigned fill=v.hex?(v.value>>24)*82u/255u:(v.value-v.min)*82u/(v.max-v.min);
-            cv_rect(10,48,36,82,T_RAISE);if(fill)cv_rect(10,130-fill,36,fill,T_THEME);
+            unsigned fill=v.hex?(v.value>>24)*67u/255u:(v.value-v.min)*67u/(v.max-v.min);
+            cv_rect(10,48,36,67,T_RAISE);if(fill)cv_rect(10,115-fill,36,fill,T_THEME);
         }
-        char key[3]={'K',(char)('1'+k),0};
-        cv_text(ink_in(&AF_S,key,56),135,&AF_S,key,T_MID);
+        char key[9]={'K',(char)('1'+k),' ',0};
+        int editable=gui_knob_editable(k,v);
+        const char *suffix=editable?(gr_running?"HOLD":"EDIT"):"--";
+        memcpy(key+3,suffix,strlen(suffix)+1);
+        if(text_w(&AF_S,key)>54)key[2]=0;
+        cv_text(ink_in(&AF_S,key,56),120,&AF_S,key,editable&&!gr_running?T_TEXT:T_MID);
         cv_blit(2+60*k,51);lcd_sync();
     }
     unsigned cursor=gui_page==GUI_NOTE?gui_note_clamp(t):0;
@@ -2684,23 +2689,22 @@ static void ui_draw(void)
 #if GR_NATIVE_SONG
     if(gui_page==GUI_SONG)cursor=gui_row_clamp()+(grdb_song_dirty?2048u:0);
 #endif
-    if(change||old_error!=gr_error||old_db!=db||old_dirty!=dirty||old_cursor!=cursor){
+    if(controls_change||old_error!=gr_error||old_db!=db||old_dirty!=dirty||old_cursor!=cursor){
         old_cursor=cursor;
-        char footer[32]="T1  SELECT TRACK";footer[1]=(char)('1'+t);
+        char footer[32]="";
         const char *msg=gr_midi_fault&&gr_error?"MIDI QUEUE / LINK ERROR":gr_error==GG_FULL?"PATTERN FULL":gr_error?"CHECK RULES / LOCKS / MIDI":gui_page==GUI_DB?
             db==-30?"NONBLANK / REC: CLEAN INIT":db?"HOME: SCAN / GLO+HOME: INIT":"SELECT ID / SAVE LOAD":
             gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":gui_page==GUI_SOUND?"EDIT SOUND / PRESET SELECT":"REC: GENERATE / PLAY: LOOP";
         if(gui_page==GUI_NOTE){
             char n[12];fmt_int(n,(int32_t)gui_note_clamp(t)+1);
-            memcpy(footer,"T1 / NOTE ",10);footer[1]=(char)('1'+t);unsigned j=10;for(unsigned i=0;n[i]&&j<21;i++)footer[j++]=n[i];
-            memcpy(footer+j," / PRESET",10);
+            memcpy(footer,"NOTE ",5);unsigned j=5;for(unsigned i=0;n[i]&&j<18;i++)footer[j++]=n[i];footer[j]=0;
             if(!gr_error)msg="REC: INSERT / OCT-: DELETE";
         }
 #if GR_NATIVE_SONG
         if(gui_page==GUI_SONG){
             char n[12];fmt_int(n,(int32_t)gui_row_clamp()+1);
             memcpy(footer,"ROW ",4);unsigned j=4;for(unsigned i=0;n[i]&&j<18;i++)footer[j++]=n[i];
-            const char *tail=grdb_song_dirty?" / UNSAVED":" / SELECT";
+            const char *tail=grdb_song_dirty?" *":"";
             while(*tail&&j<31)footer[j++]=*tail++;footer[j]=0;
             if(!gr_error)msg=db?"SONG ERROR / CHECK STORAGE":pg?"SAVE: NEW / PLAY":"REC: INSERT / OCT-: DELETE";
         }
@@ -2708,7 +2712,15 @@ static void ui_draw(void)
 #if GR_NATIVE_SONG && !FELUCCA_OTA
         if(armed)msg="UPDATE ARMED / 60 SEC";
 #endif
-        draw_text_line(0,205,240,&AF_S,footer,T_TEXT,T_BG,1);
+        /* Three compact rows below the cards. Split each row into fixed
+         * columns so navigation hints don't collide with note/row status. */
+        draw_text_line(3,188,111,&AF_S,gr_running?"SELECT: LOCK":gui_select_hint(),T_TEXT,T_BG,0);
+        draw_text_line(115,188,122,&AF_S,gui_algo_hint(),T_TEXT,T_BG,2);
+        const char *preset=gui_presets_hint();
+        if(gr_running&&(gui_page==GUI_SOUND||gui_page==GUI_NOTE))preset="PRESETS: LOCK";
+        draw_text_line(3,205,145,&AF_S,preset,T_TEXT,T_BG,0);
+        draw_text_line(149,205,88,&AF_S,footer,T_MID,T_BG,2);
+        if(gr_running&&!gr_error)msg="PLAY: STOP / EDIT LOCKED";
         draw_text_line(0,223,240,&AF_S,msg,T_THEME,T_BG,1);
         old_error=gr_error;old_db=db;
     }

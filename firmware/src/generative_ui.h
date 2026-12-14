@@ -313,6 +313,35 @@ static gui_field gui_get(unsigned k){
     if(k==2)return gui_number("TRACK",t+1,1,4);
     return (gui_field){"STATE",gr_running?"PLAY":"STOP",0,0,0,0};
 }
+/* These hints describe the encoders actually consumed by ui_input.
+ * Read-only fields never imply that their knob changes a value. */
+static const char *gui_select_hint(void){
+    if(gui_page==GUI_DB)return "SELECT: ID";
+    if(gui_page==GUI_SONG)return "SELECT: ROW";
+    return "SELECT: TRACK";
+}
+static const char *gui_algo_hint(void){
+    return gui_pages[gui_page]>1?"ALGORITHM: PAGE":"ALGORITHM: --";
+}
+static const char *gui_presets_hint(void){
+    if(gui_page==GUI_SOUND)return "PRESETS: FACTORY";
+    if(gui_page==GUI_NOTE)return "PRESETS: NOTE";
+    return "PRESETS: --";
+}
+static int gui_knob_editable(unsigned k,gui_field f){
+    if(gui_page==GUI_PLAY)return 0;
+    if(gui_page==GUI_DB)return k==0;
+    if(gui_page==GUI_PART&&gui_sub[GUI_PART]==3&&k==2)return 0;
+    if(gui_page==GUI_SONG){
+#if GR_NATIVE_SONG
+        if(!gui_sub[GUI_SONG]&&!grdb_song.count)return 0;
+        if(gui_sub[GUI_SONG]&&k==3)return 0;
+#else
+        return 0;
+#endif
+    }
+    return f.max>f.min||f.hex;
+}
 static void gui_open(unsigned page){
     if(gui_page==page)gui_sub[page]=(uint8_t)((gui_sub[page]+1u)%gui_pages[page]);
     gui_page=(uint8_t)page;
