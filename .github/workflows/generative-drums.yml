@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: GENERATIVE hybrid drum prototype
+on:
+  push:
+    branches: [main]
+    paths: ['generative/drum.h', 'firmware/src/classic/**', 'tests/generative_drum_test.c', '.github/workflows/generative-drums.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  classic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: charlesvestal/fm1-x0x
+          ref: 37dbb026c7445a04f01b1c77e23fbdf8d362450e
+          path: build/upstream-x0x
+          persist-credentials: false
+      - name: Generate pinned 909 PCM assets
+        run: python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
+      - name: Compile and validate imported kernels and unified kit
+        run: |
+          set -eu
+          dsp=build/upstream-x0x/firmware/src/dsp
+          cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/classic-gen -Ifirmware/src/classic tests/classic_hit_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/classic-hit-test
+          build/classic-hit-test
+          cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/classic-gen -Ifirmware/src/classic tests/generative_drum_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/generative-drum-test
+          build/generative-drum-test
