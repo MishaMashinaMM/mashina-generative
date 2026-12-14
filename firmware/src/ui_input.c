@@ -2199,50 +2199,55 @@ static void ui_input(void)
 #if GR_NATIVE_SONG
     grdb_service();
 #endif
-    uint32_t pressed=fm1_input_edges(0);
-    int32_t k1=panel_enc(EN_K1),k2=panel_enc(EN_K2),k3=panel_enc(EN_K3),k4=panel_enc(EN_K4);
-#if GR_NATIVE_SONG
-    if(pressed&(1u<<panel.btn[B_SEQ]))grdb_switch_type();
-#endif
+    uint32_t pressed=fm1_input_edges(0),held=fm1_in.buttons;
+    int32_t d[4]={panel_enc(EN_K1),panel_enc(EN_K2),panel_enc(EN_K3),panel_enc(EN_K4)};
+    int32_t select=panel_enc(EN_SELECT),algo=panel_enc(EN_ALGO);
+    (void)panel_enc(EN_PRESET);
+    if(pressed&(1u<<panel.btn[B_SCL]))gui_open(GUI_GLOBAL);
+    if(pressed&(1u<<panel.btn[B_ENV]))gui_open(GUI_PART);
+    if(pressed&(1u<<panel.btn[B_LFO]))gui_open(GUI_ACTION);
+    if(pressed&(1u<<panel.btn[B_GLO]))gui_open(GUI_MIX);
+    if(pressed&(1u<<panel.btn[B_SEQ]))gui_open(GUI_DB);
+    if(algo)gui_sub[gui_page]=(uint8_t)clamp((int32_t)gui_sub[gui_page]+algo,0,gui_pages[gui_page]-1);
     if(!gr_running&&!gr_request
 #if GR_NATIVE_SONG
        &&!gr_song_mode
 #endif
        ){
-        gr_edit.global.seed+=(uint32_t)k1;
-        gr_edit.bpm=(uint16_t)clamp((int32_t)gr_edit.bpm+k2,20,300);
-        for(unsigned t=0;t<4;t++)gr_edit.part[t].density=(uint8_t)clamp((int32_t)gr_edit.part[t].density+k3,0,100);
-        gr_edit.global.harmony=(uint8_t)clamp((int32_t)gr_edit.global.harmony+k4,0,100);
-        if(pressed&(1u<<panel.btn[B_REC])){
-            if(!gr_edit_generate()){
+        if(gui_page==GUI_DB){
 #if FELUCCA_FLASH
-                grdb_loaded=0;
+#if GR_NATIVE_SONG
+            if(d[0])grdb_switch_type();
 #endif
-            }
+            if(select)grdb_move(select>0?1:-1);
+#endif
+        }else{
+            if(select)song.sel=(uint8_t)clamp((int32_t)gui_track()+select,0,3);
+            for(unsigned k=0;k<4;k++)gui_turn(k,d[k]);
         }
+        if(pressed&(1u<<panel.btn[B_REC]))gui_execute();
 #if FELUCCA_FLASH
         if(pressed&(1u<<panel.btn[B_HOME])){
+            gui_page=GUI_DB;
 #if GR_NATIVE_SONG
-            /* Explicit two-button action on the audit screen. No existing
-             * or nonblank media will be erased, even after confirmation. */
-            if(fm1_in.buttons&(1u<<panel.btn[B_GLO]))grdb_init_blank();
+            if(held&(1u<<panel.btn[B_GLO]))grdb_init_blank();
             else
 #endif
             grdb_probe();
         }
-        int32_t sel=panel_enc(EN_SELECT);
-        if(sel)grdb_move(sel>0?1:-1);
         if(pressed&(1u<<panel.btn[B_SAVE])){
+            gui_page=GUI_DB;
 #if GR_NATIVE_SONG
-            if(fm1_in.buttons&(1u<<panel.btn[B_GLO]))grdb_save_new();
+            if(held&(1u<<panel.btn[B_GLO]))grdb_save_new();
             else
 #endif
             grdb_load_selected();
         }
 #endif
     }
-    if(pressed&(1u<<panel.btn[B_PLAY]))gr_toggle();
-    if((fm1_in.buttons&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
+    if(pressed&(1u<<panel.btn[B_PLAY])){gr_toggle();gui_page=GUI_PLAY;}
+    if((held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
+
 #else
     (void)fm1_input_edges(0);
 #endif

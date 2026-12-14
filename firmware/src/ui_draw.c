@@ -2592,41 +2592,68 @@ static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
 {
 #if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT
-    static uint8_t shown;
-    if(!shown){
-        shown=1;
-        lcd_fill(0,0,240,240,T_BG);
-        draw_text_line(0,20,240,&AF_M,"GENERATIVE SIZE PROBE",T_THEME,T_BG,1);
-        draw_text_line(0,210,240,&AF_M,"NOT INSTALLABLE",T_THEME,T_BG,1);
-    }
 #if defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
-    /* Only the audit status screen. No final navigation/layout commitment. */
-    static uint32_t sig=~0u;
-    uint32_t s=gr_edit.global.seed^(gr_edit.bpm<<8)^(gr_edit.part[0].density<<20)^
-        (gr_edit.global.harmony<<24)^((uint32_t)gr_running<<31)^((uint32_t)gr_error*7919u);
+    static uint8_t old_page=255,old_sub,old_track,old_batt=255,old_load=255,old_run=255,old_dirty=255;
+    static gui_field old[4];
+    static int old_error=999,old_db=999;
+    unsigned t=gui_track(),pg=gui_sub[gui_page],dirty=gui_dirty();
+    int change=old_page!=gui_page||old_sub!=pg||old_track!=t;
+    int db=0;
 #if FELUCCA_FLASH
-    s^=((uint32_t)grdb_selected<<9)^((uint32_t)grdb_loaded<<2)^((uint32_t)grdb_status*2957u);
+    db=grdb_status;
 #endif
-#if GR_NATIVE_SONG
-    s^=((uint32_t)gr_song_mode<<26)^((uint32_t)grdb_type<<29);
-#endif
-    if(s!=sig){
-        char b[24];sig=s;
-        draw_text_line(0,55,240,&AF_M,gr_running?"PLAYING":gr_error?"GENERATION FAILED":"STOPPED",T_THEME,T_BG,1);
-        fmt_int(b,(int32_t)(gr_edit.global.seed&0x7fffffffu));draw_text_line(0,85,240,&AF_M,b,T_THEME,T_BG,1);
-        fmt_int(b,gr_work.valid?gr_work.pattern.bpm:gr_edit.bpm);draw_text_line(0,115,240,&AF_M,b,T_THEME,T_BG,1);
-#if FELUCCA_FLASH
-        if(grdb_status==0){
-            fmt_int(b,grdb_selected);draw_text_line(0,145,240,&AF_M,b,T_THEME,T_BG,1);
-        }else draw_text_line(0,145,240,&AF_M,grdb_status==-30?"NONBLANK: REFUSED":grdb_status==-1?"DB I/O ERROR":"HOME: SCAN DB",T_THEME,T_BG,1);
-#if GR_NATIVE_SONG
-        draw_text_line(0,185,240,&AF_M,gr_song_mode==1u?"SONG READY":gr_song_mode==2u?"SONG PLAYING":grdb_status==-30?"BACKUP / INSTALL FIRST":grdb_status==-2||grdb_status==-4?"GLO+HOME: BLANK INIT":grdb_status==-5?"STOP NOTES / RETRY":grdb_type==2u?"SONGS / SAVE: LOAD":grdb_type==3u?"PROFILES / GLO+SAVE":grdb_type==4u?"SOUNDS / GLO+SAVE":grdb_type==5u?"PROJECTS / GLO+SAVE":"PATTERNS / GLO+SAVE",T_THEME,T_BG,1);
-#else
-        draw_text_line(0,185,240,&AF_M,grdb_loaded?"STORED PATTERN":"SAVE: LOAD ONLY",T_THEME,T_BG,1);
-#endif
-#endif
-        draw_text_line(0,160,240,&AF_M,"REC: GEN / PLAY: LOOP",T_THEME,T_BG,1);
+    if(change){
+        lcd_fill(0,0,240,240,T_BG);
+        old_page=gui_page;old_sub=(uint8_t)pg;old_track=(uint8_t)t;
+        char title[32];const char *name=gui_page_name[gui_page];unsigned n=0;
+        while(name[n]&&n<22){title[n]=name[n];n++;}
+        title[n++]=' ';title[n++]=(char)('1'+pg);title[n++]='/';title[n++]=(char)('0'+gui_pages[gui_page]);title[n]=0;
+        draw_text_line(4,27,232,&AF_M,title,T_THEME,T_BG,0);
     }
+    unsigned bat=batt_shown(),load=head_load();
+    if(change||old_batt!=bat||old_load!=load||old_run!=gr_running||old_dirty!=dirty){
+        cv_begin(240,22,T_BG);
+        cv_text(4,3,&AF_S,"MASHINA GENERATIVE",T_TEXT);
+        cv_text(147,3,&AF_S,gr_running?"PLAY":dirty?"EDIT":"READY",T_THEME);
+        draw_load(200);draw_battery(222);cv_blit(0,0);lcd_sync();
+        old_batt=(uint8_t)bat;old_load=(uint8_t)load;old_run=gr_running;old_dirty=(uint8_t)dirty;
+    }
+    for(unsigned k=0;k<4;k++){
+        gui_field v=gui_get(k);
+        if(!change&&v.label==old[k].label&&v.name==old[k].name&&v.value==old[k].value&&v.min==old[k].min&&v.max==old[k].max)continue;
+        old[k]=v;
+        char b[20];const char *value=v.name;
+        if(!value){
+            if(v.hex){static const char hx[]="0123456789ABCDEF";for(unsigned i=0;i<8;i++)b[i]=hx[(v.value>>(28-4*i))&15u];b[8]=0;}
+            else if(gui_page==GUI_MIX&&pg==1&&k==0)fmt_int(b,(int32_t)v.value-36);
+            else if(gui_page==GUI_MIX&&!pg&&k==2)fmt_int(b,(int32_t)v.value-64);
+            else fmt_int(b,(int32_t)v.value);
+            value=b;
+        }
+        cv_begin(56,150,T_BG);
+        cv_rect(0,0,56,150,T_SURF);
+        cv_text(ink_in(&AF_S,v.label,56),6,&AF_S,v.label,T_TEXT);
+        const aafont_t *vf=text_w(&AF_M,value)>52?&AF_S:&AF_M;
+        cv_text(ink_in(vf,value,56),25,vf,value,T_THEME);
+        if(v.max>v.min){
+            unsigned fill=v.hex?(v.value>>24)*82u/255u:(v.value-v.min)*82u/(v.max-v.min);
+            cv_rect(10,48,36,82,T_RAISE);if(fill)cv_rect(10,130-fill,36,fill,T_THEME);
+        }
+        char key[3]={'K',(char)('1'+k),0};
+        cv_text(ink_in(&AF_S,key,56),135,&AF_S,key,T_MID);
+        cv_blit(2+60*k,51);lcd_sync();
+    }
+    if(change||old_error!=gr_error||old_db!=db||old_dirty!=dirty){
+        char footer[32]="T1  SELECT TRACK";footer[1]=(char)('1'+t);
+        const char *msg=gr_error==GG_FULL?"PATTERN FULL":gr_error?"CHECK RULES / LOCKS":gui_page==GUI_DB?
+            db==-30?"NONBLANK: REFUSED":db?"HOME: SCAN / GLO+HOME: INIT":"SELECT ID / SAVE LOAD":
+            gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":"REC: GENERATE / PLAY: LOOP";
+        draw_text_line(0,205,240,&AF_S,footer,T_TEXT,T_BG,1);
+        draw_text_line(0,223,240,&AF_S,msg,T_THEME,T_BG,1);
+        old_error=gr_error;old_db=db;
+    }
+#else
+    static uint8_t shown;if(!shown){shown=1;lcd_fill(0,0,240,240,T_BG);draw_text_line(0,80,240,&AF_M,"GENERATIVE AUDIT",T_THEME,T_BG,1);}
 #endif
 #else
     static uint8_t counting, panic_drawn;

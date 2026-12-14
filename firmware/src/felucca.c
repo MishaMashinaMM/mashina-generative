@@ -189,11 +189,15 @@ static void grdb_move(int direction);
 static void grdb_load_selected(void);
 #if GR_NATIVE_SONG
 static uint8_t grdb_type;
+static uint16_t grdb_profile_id;
 static void grdb_service(void);
 static void grdb_switch_type(void);
 static void grdb_save_new(void);
 static void grdb_init_blank(void);
 #endif
+#endif
+#if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+#include "generative_ui.h"
 #endif
 #include "ui_draw.c"
 #include "ui_menu.c"
