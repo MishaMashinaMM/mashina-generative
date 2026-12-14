@@ -15,3 +15,6 @@ continuation, locked-part harmonic inference; a full 16-instrument drum vocabula
 four-track pattern persistence, playback and MIDI exchange. The current chord
 choices are deliberately simple and all notes stay within the scale.
 No capacity guarantee for real hardware. No new device identity or flash map yet.
+
+### Explicit composition edits
+VARIATION regenerates selected unlocked, non-OFF tracks against the current harmonic plan. MUTATE replaces a deterministic percentage of whole bars (rounded to nearest bar, at least one for a nonzero percentage), retaining the remaining bars exactly. CONTINUE appends bars within the 32-bar/tick/note limits, preserves the existing note and harmonic prefix, and leaves locked/OFF tracks silent in the appended region. Operations use the committed generation context, not unsaved knob edits, and preserve the old pattern on capacity/validation failure. Loaded/imported patterns without a known generation context cannot yet use these rule-aware operations. Saved notes remain authoritative: a profile alone does not reproduce a history of mutations or continuations. These are foreground core operations, not realtime evolution. Native controls remain to be wired.

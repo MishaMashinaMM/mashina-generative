@@ -61,4 +61,91 @@ static int gr_generate(gr_workspace *w,const gf_profile *p,unsigned select){
     w->pattern=next;w->profile=*p;w->harmony=h;w->image=im;w->bank=(uint8_t)bank;w->valid=w->has_profile=1;
     return GG_OK;
 }
+/* Musical variation uses the original harmonic plan and only the committed
+ * generation rules, not uncommitted panel edits. OFF and locked tracks
+ * remain untouched. Changing a variant does not change the global seed. */
+static unsigned gr_edit_mask(const gr_workspace *w,unsigned select){
+    unsigned mask=select&~w->profile.locks;
+    for(unsigned t=0;t<GG_TRACKS;t++)if(w->profile.part[t].role==GG_OFF)mask&=~(1u<<t);
+    return mask;
+}
+static int gr_mutate(gr_workspace *w,unsigned select,unsigned amount);
+static int gr_variation(gr_workspace *w,unsigned select){return gr_mutate(w,select,100);}
+/* Replace a deterministic subset of whole bars with material generated
+ * from the same chord plan. Percent means fraction of bars, rounded to
+ * nearest (at least one for nonzero amount), not fraction of individual
+ * notes. Whole bars preserve harmonic/rhythmic coherence and note bounds.
+ * All writes use the inactive bank. No heap, playback RNG or extra global
+ * note buffer; one 1.5 KiB per-track candidate on the foreground stack. */
+static int gr_mutate(gr_workspace *w,unsigned select,unsigned amount){
+    if(!w||!w->valid||!w->has_profile||w->clock.running||(select&~15u)||amount>100)return GG_INVALID;
+    unsigned mask=gr_edit_mask(w,select);
+    if(!mask||!amount)return GG_OK;
+    gf_profile p=w->profile;
+    gp_pattern next=w->pattern;unsigned bank=w->bank^1u;
+    const gt_route routes[4]={{1,0,0},{2,0,0},{3,0,0},{10,0,0}};
+    gg_note candidate[GR_NOTES];
+    for(unsigned t=0;t<4;t++){
+        const gg_buffer *old=&w->pattern.tracks[t];
+        gg_buffer *dst=&next.tracks[t];*dst=(gg_buffer){w->banks[bank][t],GR_NOTES,0};
+        if(!(mask&(1u<<t))){
+            memcpy(dst->notes,old->notes,old->count*sizeof(gg_note));dst->count=old->count;continue;
+        }
+        p.variant[t]++;
+        gg_buffer alt={candidate,GR_NOTES,0};
+        int rc=gg_generate_track_variant(&p.global,&w->harmony,&p.part[t],t,p.variant[t],&alt);
+        if(rc)return rc;
+        uint8_t order[GG_BARS];unsigned bars=p.global.bars;
+        for(unsigned i=0;i<bars;i++)order[i]=(uint8_t)i;
+        uint32_t rng=gg_stream(p.global.seed^p.variant[t],32u+t),chosen=0;
+        unsigned count=(bars*amount+50u)/100u;if(!count)count=1;
+        for(unsigned i=0;i<count;i++){
+            unsigned j=i+gg_rand(&rng,bars-i);uint8_t x=order[i];order[i]=order[j];order[j]=x;
+            chosen|=1u<<order[i];
+        }
+        size_t a=0,b=0;
+        for(unsigned bar=0;bar<bars;bar++){
+            unsigned end=(bar+1u)*w->harmony.bar_ticks;
+            size_t x=a,y=b;
+            while(a<old->count&&old->notes[a].start<end)a++;
+            while(b<alt.count&&alt.notes[b].start<end)b++;
+            const gg_note *src=(chosen&(1u<<bar))?alt.notes+y:old->notes+x;
+            size_t n=(chosen&(1u<<bar))?b-y:a-x;
+            if(n>dst->capacity-dst->count)return GG_FULL;
+            memcpy(dst->notes+dst->count,src,n*sizeof(gg_note));dst->count+=n;
+        }
+    }
+    gt_image im={w->events,GR_EVENTS,0,0,0};int rc=gt_prepare(&im,&next,routes);if(rc)return rc;
+    w->pattern=next;w->profile=p;w->image=im;w->bank=(uint8_t)bank;return GG_OK;
+}
+/* Continue by appending bars while retaining every existing note and the
+ * exact harmonic prefix. Locked/OFF tracks retain their notes, with rest
+ * in the extension. The result remains a single static pattern. */
+static int gr_continue(gr_workspace *w,unsigned extra){
+    if(!w||!w->valid||!w->has_profile||w->clock.running||!extra||
+       extra>GG_BARS-w->profile.global.bars)return GG_INVALID;
+    gf_profile p=w->profile;unsigned bars=p.global.bars;
+    p.global.bars=(uint8_t)(bars+extra);
+    gg_harmony h;int rc=gg_harmonize(&p.global,&h);if(rc)return rc;
+    /* Preserve the chord at the previous boundary even if the longer
+     * phrase's automatic cadence would have chosen a different one. */
+    for(unsigned b=0;b<bars;b++){h.degree[b]=w->harmony.degree[b];h.tones[b]=w->harmony.tones[b];}
+    gp_pattern next=w->pattern;next.bars=p.global.bars;unsigned bank=w->bank^1u;
+    gg_note candidate[GR_NOTES];
+    unsigned mask=gr_edit_mask(w,15);
+    const gt_route routes[4]={{1,0,0},{2,0,0},{3,0,0},{10,0,0}};
+    for(unsigned t=0;t<4;t++){
+        const gg_buffer *old=&w->pattern.tracks[t];gg_buffer *dst=&next.tracks[t];
+        *dst=(gg_buffer){w->banks[bank][t],GR_NOTES,old->count};
+        memcpy(dst->notes,old->notes,old->count*sizeof(gg_note));
+        if(!(mask&(1u<<t)))continue;
+        gg_buffer alt={candidate,GR_NOTES,0};
+        rc=gg_generate_track_variant(&p.global,&h,&p.part[t],t,p.variant[t],&alt);if(rc)return rc;
+        size_t i=0;while(i<alt.count&&alt.notes[i].start<w->harmony.length)i++;
+        size_t n=alt.count-i;if(n>dst->capacity-dst->count)return GG_FULL;
+        memcpy(dst->notes+dst->count,alt.notes+i,n*sizeof(gg_note));dst->count+=n;
+    }
+    gt_image im={w->events,GR_EVENTS,0,0,0};rc=gt_prepare(&im,&next,routes);if(rc)return rc;
+    w->pattern=next;w->profile=p;w->harmony=h;w->image=im;w->bank=(uint8_t)bank;return GG_OK;
+}
 #endif

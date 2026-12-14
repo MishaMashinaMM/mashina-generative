@@ -10,7 +10,7 @@ static void step(void){
     for(unsigned i=0;i<2*CTL;i++)energy+=(uint64_t)(o[i]<0?-(int64_t)o[i]:o[i]);
 }
 int main(void){
-    memset(trk,0,sizeof trk);memset(&song,0,sizeof song);host_tracks_init();
+    memset(trk,0,sizeof trk);memset(&song,0,sizeof song);host_tracks_init();fm6_init();
     trk_live=4;gov_cap=VOICE_BASELINE;mc_host=1;
     for(unsigned t=0;t<4;t++){
         host_preset(&trk[t],TRK_DEF[t][0],TRK_DEF[t][1]);
@@ -18,7 +18,18 @@ int main(void){
         trk[t].p[P_DIST]=trk[t].p[P_CHOR]=trk[t].p[P_DLY]=trk[t].p[P_REV]=0;
     }
     static gj_track snapshots[4];
-    for(unsigned t=0;t<4;t++)assert(!gns_capture_track(t,&snapshots[t]));
+    for(unsigned t=0;t<4;t++){
+        int rc=gns_capture_track(t,&snapshots[t]);
+        if(rc){
+            fprintf(stderr,"snapshot failure T%u engine %u, sound %u\n",t,trk[t].eng_req,snapshots[t].sound.engine);
+            for(unsigned i=0;i<P_COUNT;i++){
+                const param_desc_t *d=param_desc_of(trk[t].eng_req,i);
+                if(trk[t].p[i]<d->min||trk[t].p[i]>d->max)
+                    fprintf(stderr,"param %u %s: %d outside [%d,%d]\n",i,d->label,trk[t].p[i],d->min,d->max);
+            }
+        }
+        assert(!rc);
+    }
     snapshots[1].channel=9;snapshots[1].pan=80;snapshots[1].transpose=12;
     for(unsigned t=0;t<4;t++){
         assert(gns_quiet(t)&&gns_valid(&snapshots[t].sound));
