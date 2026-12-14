@@ -2,7 +2,7 @@ name: GENERATIVE isolated hardware-test package
 on:
   push:
     branches: [main]
-    paths: ['firmware/**','generative/**','tools/build.py','tools/fm1pkg_make.py','tools/generative_package_audit.py','.github/workflows/generative-package-audit.yml','tests/ldr_test.c','tests/ota_test.c','web/generative-installer*','tools/serve_installer.py','tests/installer_server_test.py','tests/generative_installer_progress_test.mjs']
+    paths: ['firmware/**','generative/**','tools/build.py','tools/fm1pkg_make.py','tools/generative_package_audit.py','.github/workflows/generative-package-audit.yml','tests/ldr_test.c','tests/ota_test.c','web/generative-installer*','tools/serve_installer.py','tests/installer_server_test.py','tests/generative_installer_progress_test.mjs','tools/package_generative_device_test.py','tests/generative_standard_server_test.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,13 +56,8 @@ jobs:
       - name: Assemble isolated device-test bundle
         run: |
           set -e
-          mkdir -p preview/web preview/generative preview/firmware preview/LICENSES preview/source-assets
-          cp /tmp/generative-audit.fwsc preview/firmware/mashina-generative-0.1-test.fwsc
-          (cd preview/firmware && sha256sum mashina-generative-0.1-test.fwsc > SHA256SUMS)
-          printf '%s\n' "$GITHUB_SHA" > preview/firmware/SOURCE_COMMIT
-          cp web/generative-installer.html preview/index.html
-          cp web/generative-installer.mjs web/generative-installer-progress.mjs web/fm1pkg.js web/fm1ota.js web/generative-library.html web/generative-library.mjs preview/web/
-          cp generative/*.mjs preview/generative/
+          python3 tools/package_generative_device_test.py /tmp/generative-audit.fwsc preview
+          mkdir -p preview/LICENSES preview/source-assets
           cp LICENSE LICENSING.md preview/
           cp LICENSES/*.txt preview/LICENSES/
           cp build/upstream-x0x/LICENSING.md preview/source-assets/X0X-LICENSING.md
@@ -71,8 +66,7 @@ jobs:
           cp build/upstream-x0x/tools/gen_drum_samples.py preview/source-assets/
           printf '%s\n' "Corresponding source: https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" "Pinned X0X source: https://github.com/charlesvestal/fm1-x0x/tree/37dbb026c7445a04f01b1c77e23fbdf8d362450e" > preview/SOURCE.txt
           git archive --format=tar.gz --output="$PWD/preview/source.tar.gz" HEAD
-          cp tools/serve_installer.py preview/serve.py
-          python3 tests/installer_server_test.py
+          python3 tests/generative_standard_server_test.py
           node --check web/generative-installer.mjs
           node tests/generative_installer_progress_test.mjs
           cp generative/DEVICE-TEST.md preview/READ-ME-FIRST.md

@@ -2,7 +2,7 @@
 
 This is a development candidate, not a production release. Back up all existing FM1 content with the previous firmware's tools. Connect only one test device. Keep a known working recovery package and the vendor recovery method ready.
 
-Extract the complete GitHub Actions artifact, open PowerShell in the extracted folder and run `py serve.py`. Open http://127.0.0.1:8000/ in Chrome or Edge. Confirm the backup, install, and do not unplug during the update. If GENERATIVE is already installed, stop playback and hold GLO while pressing OCT+ to arm update for 60 seconds before starting the browser installer. Resume uses the exact same package.
+Extract the complete GitHub Actions artifact, open PowerShell in the extracted folder and run `py -m http.server 8000`. Open http://localhost:8000/ in Chrome or Edge. Confirm the backup, install, and do not unplug during the update. If GENERATIVE is already installed, stop playback and hold GLO while pressing OCT+ to arm update for 60 seconds before starting the browser installer. Resume uses the exact same package.
 
 1. Verify startup name, version, USB identity and local/external MIDI sound. Check the four tracks and PLAY.
 2. Use SCL and ENV to change generation rules, REC to generate and LFO to select actions. Check repeatability and note editing (ARP).
