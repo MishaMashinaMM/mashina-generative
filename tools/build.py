@@ -242,7 +242,8 @@ def build_app():
                  "FELUCCA_PROJECT_REFS", "FELUCCA_PROJECT_REFS_WRITE",
                  "FELUCCA_PROJECT_REFS_FORMAT", "FELUCCA_CLEAN_INSTALL_LAYOUT",
                  "FELUCCA_INITIALIZED_UPDATE", "FELUCCA_PUBLIC_LAYOUT", "MASHINA_BLE_EXPERIMENT", "MASHINA_CLEAN_PREVIEW",
-                 "MASHINA_GENERATIVE_PLATFORM", "MASHINA_GENERATIVE_HYBRID", "MASHINA_GENERATIVE_TARGET"):
+                 "MASHINA_GENERATIVE_PLATFORM", "MASHINA_GENERATIVE_HYBRID", "MASHINA_GENERATIVE_TARGET",
+                 "MASHINA_GENERATIVE_LEAN_AUDIT"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")

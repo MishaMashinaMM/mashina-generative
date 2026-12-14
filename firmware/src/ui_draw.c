@@ -2591,6 +2591,15 @@ static void lz_frame_end(void)
 static void ui_draw_page(uint32_t counting);
 static void ui_draw(void)
 {
+#if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT
+    static uint8_t shown;
+    if(!shown){
+        shown=1;
+        lcd_fill(0,0,240,240,T_BG);
+        draw_text_line(0,96,240,&AF_M,"GENERATIVE SIZE PROBE",T_THEME,T_BG,1);
+        draw_text_line(0,130,240,&AF_M,"NOT INSTALLABLE",T_THEME,T_BG,1);
+    }
+#else
     static uint8_t counting, panic_drawn;
     style_apply();
     ui.frame++;
@@ -2617,6 +2626,7 @@ static void ui_draw(void)
     }
     ui_draw_page(counting);
     scr_shown();
+#endif
 }
 static void hint_tick(void);                            /* (ui_layer.c) */
 static uint8_t dlg_behind;                              /* (0.9.5) the page being drawn round a NOTICE */

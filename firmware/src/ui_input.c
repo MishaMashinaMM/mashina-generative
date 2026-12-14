@@ -2188,12 +2188,22 @@ static void scale_link(void)
 static void ui_input_frame(void);
 static void ui_input(void)
 {
+#if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT
+    /* Not a usable GENERATIVE interface. Preserve normal audio input and
+     * polling, but do not root legacy panel editing/navigation. */
+    fm6_poll();
+    rp_apply();
+    midi_pc_poll();
+    (void)fm1_input_edges(0);
+    (void)fm1_input_note_edges();
+#else
     random_reset_poll();
     if (random_ui_dirty) { random_ui_dirty = 0u; ui.force = 1u; }
     cpt_poll();                                         /* (0.9.14) CPU TEST measured as it plays (ui_menu.c) */
     ui_input_frame();
     scale_link();                                       /* (JIANT 0.4) one scale for every melodic track (after the
                                                          * frame's edits) */
+#endif
 }
 static void ui_input_frame(void)
 {

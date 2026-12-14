@@ -343,7 +343,9 @@ static void fm1_main(void)
         fm1_irq_on();
     }
 #endif
+#if !defined(MASHINA_GENERATIVE_LEAN_AUDIT) || !MASHINA_GENERATIVE_LEAN_AUDIT
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
+#endif
     session_dice(fm1_ticks() ^ (uint32_t)fm1_adc_read(FM1_ADC_BATT) << 16);   /* (JIANT 0.4) this session's macros */
     {                                         /* the splash, its signature written (JIANT 0.5: was 400 ms); the pot
                                                * followed (MIDI IN plays under it). (0.5.2) On the clock: drawing the
@@ -463,6 +465,7 @@ static void fm1_main(void)
 #endif
         /* A crash report is already visible in RAM. Never erase flash to
          * save it during early recovery; first require normal UI and quiet. */
+#if !defined(MASHINA_GENERATIVE_LEAN_AUDIT) || !MASHINA_GENERATIVE_LEAN_AUDIT
         if(persist_boot_hold && fm1_ms-ui_ready_ms>=2000u && autosave_quiet())
             persist_boot_hold=0;
         settings_poll();                              /* queued settings save: only while stopped */
@@ -471,6 +474,10 @@ static void fm1_main(void)
         song_poll();                                  /* the song: the next section staged, the music back after it */
         felucca_dbg.stage = 2;
         ui_leds();
+#else
+        /* Size-only probe: no inherited autosave, song staging or UI LEDs.
+         * Audio, MIDI, USB, BLE, watchdog and clock paths still run. */
+#endif
         ui_draw();
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */

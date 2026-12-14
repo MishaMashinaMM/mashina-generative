@@ -701,6 +701,7 @@ static uint32_t sy_entry(const char *txt, uint32_t len, uint8_t *e, uint32_t max
 /* (the main loop, at boot) the generator's English words */
 static void sing_init(void)
 {
+#if !MASHINA_GENERATIVE_PLATFORM
     uint32_t k, o = 0;
     lyb_ok = 0;
     for (k = 0; k < LYB_N; k++) {
@@ -711,6 +712,7 @@ static void sing_init(void)
     }
     RING_PUBLISH();
     lyb_ok = 1;
+#endif
 }
 /* the next TEXT token at or after p in txt: its start (*a, *b its end, *mel "-"), 0 = none at or after p */
 static __attribute__((noinline)) int sy_tok(const char *txt, uint32_t p, uint32_t *a, uint32_t *b, uint32_t *mel)
@@ -1265,6 +1267,13 @@ static void sing_note(const track_t *t) { sing[(uint32_t)(t - trk) % NTRK].pend 
 /* the track's lyric text (the NAME screen, the editor, a project load): the audio starts it over */
 static void lyr_set(uint32_t k, const char *s)
 {
+#if MASHINA_GENERATIVE_PLATFORM
+    /* Retired engine: legacy callers may clear/import text, but no phoneme
+     * dictionary, generated lyric or pronunciation cache is needed. */
+    (void)s;
+    lyr_txt[k % NTRK][0]=0;
+    lyr_gen[k % NTRK]++;
+#else
     uint32_t i;
     char b[LYR_LEN];
     for (i = 0; s && s[i] && i + 1u < LYR_LEN; i++)
@@ -1281,12 +1290,17 @@ static void lyr_set(uint32_t k, const char *s)
     RING_PUBLISH();
     lyc[k].seq++;
     lyr_gen[k]++;
+#endif
 }
 static const char *lyr_get(uint32_t k) { return lyr_txt[k % NTRK]; }
 
 /* a phrase of the generator as text (the NAME screen's dice: KNOB 3), syllables in the language's words */
 static void lyr_dice(const track_t *t, uint32_t lang, uint32_t seed, char *out, uint32_t max)
 {
+#if MASHINA_GENERATIVE_PLATFORM
+    (void)t; (void)lang; (void)seed;
+    if(max)out[0]=0;
+#else
     static sing_t g;                                     /* (main loop only) */
     uint32_t m = 0, nw;
     memset(&g, 0, sizeof g);
@@ -1303,4 +1317,5 @@ static void lyr_dice(const track_t *t, uint32_t lang, uint32_t seed, char *out, 
             out[m++] = ' ';
     }
     out[m] = 0;
+#endif
 }

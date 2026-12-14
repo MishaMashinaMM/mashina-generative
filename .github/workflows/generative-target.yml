@@ -11,6 +11,22 @@ jobs:
   target:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: legacy-compact
+            lean: '0'
+            compact: '1'
+            legacy: '1'
+          - profile: lean-full
+            lean: '1'
+            compact: '0'
+            legacy: '0'
+          - profile: lean-compact
+            lean: '1'
+            compact: '1'
+            legacy: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -32,27 +48,30 @@ jobs:
           test -x "$HOME/.jieli/toolchain/pi32v2/bin/clang" || sh tools/get_toolchain.sh "$HOME/.jieli"
           sh tools/fetch_ble_experiment.sh
           python3 build/upstream-x0x/tools/gen_drum_samples.py build/classic-gen/x0x_drum_samples.h
-          python3 tools/gen_compact_cymbals.py build/upstream-x0x build/classic-gen/x0x_drum_samples.h
+          if [ "${{ matrix.compact }}" = 1 ]; then
+            python3 tools/gen_compact_cymbals.py build/upstream-x0x build/classic-gen/x0x_drum_samples.h
+          fi
       - name: Compile application and report linked memory (never package)
         env:
           JIELI_TOOLCHAIN: /home/runner/.jieli/toolchain
           MASHINA_GENERATIVE_PLATFORM: '1'
           MASHINA_GENERATIVE_HYBRID: '1'
           MASHINA_GENERATIVE_TARGET: '1'
+          MASHINA_GENERATIVE_LEAN_AUDIT: ${{ matrix.lean }}
           MASHINA_GENERATIVE_SIZE_DIAGNOSTIC: '1'
           MASHINA_BLE_EXPERIMENT: '1'
-          FELUCCA_LIB96: '1'
-          FELUCCA_LIB32: '1'
-          FELUCCA_LIB32_WRITE: '1'
-          FELUCCA_PROJECT_REFS: '1'
-          FELUCCA_PROJECT_REFS_WRITE: '1'
-          FELUCCA_PROJECT_REFS_FORMAT: '1'
-          FELUCCA_CLEAN_INSTALL_LAYOUT: '1'
-          FELUCCA_PUBLIC_LAYOUT: '1'
+          FELUCCA_LIB96: ${{ matrix.legacy }}
+          FELUCCA_LIB32: ${{ matrix.legacy }}
+          FELUCCA_LIB32_WRITE: ${{ matrix.legacy }}
+          FELUCCA_PROJECT_REFS: ${{ matrix.legacy }}
+          FELUCCA_PROJECT_REFS_WRITE: ${{ matrix.legacy }}
+          FELUCCA_PROJECT_REFS_FORMAT: ${{ matrix.legacy }}
+          FELUCCA_CLEAN_INSTALL_LAYOUT: ${{ matrix.legacy }}
+          FELUCCA_PUBLIC_LAYOUT: ${{ matrix.legacy }}
           FELUCCA_INITIALIZED_UPDATE: '0'
           FELUCCA_FLASH_DIAG: '0'
           FELUCCA_FLASH: '1'
-          FELUCCA_OTA: '1'
+          FELUCCA_OTA: ${{ matrix.legacy }}
           FELUCCA_NO_SEQUENCER: '1'
         run: |
           set -o pipefail
@@ -78,6 +97,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: generative-target-audit-text-only
+          name: generative-target-audit-${{ matrix.profile }}-text-only
           path: measurements/
           if-no-files-found: warn
