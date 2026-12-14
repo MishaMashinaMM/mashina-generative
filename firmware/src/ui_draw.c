@@ -2683,9 +2683,6 @@ static void ui_draw(void)
         cv_blit(2+60*k,51);lcd_sync();
     }
     unsigned cursor=gui_page==GUI_NOTE?gui_note_clamp(t):0;
-#if GR_NATIVE_SONG && !FELUCCA_OTA
-    unsigned armed=gr_update_armed();cursor+=armed?4096u:0;
-#endif
 #if GR_NATIVE_SONG
     if(gui_page==GUI_SONG)cursor=gui_row_clamp()+(grdb_song_dirty?2048u:0);
 #endif
@@ -2709,9 +2706,6 @@ static void ui_draw(void)
             if(!gr_error)msg=db?"SONG ERROR / CHECK STORAGE":pg?"SAVE: NEW / PLAY":"REC: INSERT / OCT-: DELETE";
         }
 #endif
-#if GR_NATIVE_SONG && !FELUCCA_OTA
-        if(armed)msg="UPDATE ARMED / 60 SEC";
-#endif
         /* Three compact rows below the cards. Split each row into fixed
          * columns so navigation hints don't collide with note/row status. */
         draw_text_line(3,188,111,&AF_S,gr_running?"SELECT: LOCK":gui_select_hint(),T_MID,T_BG,0);
@@ -2725,9 +2719,6 @@ static void ui_draw(void)
          * receive the accent, without colouring normal parameter values. */
         int extra=gr_error||gui_page==GUI_NOTE||gui_page==GUI_ACTION||gui_page==GUI_SONG||
             (gui_page==GUI_DB&&db);
-#if GR_NATIVE_SONG && !FELUCCA_OTA
-        extra|=armed;
-#endif
         draw_text_line(0,223,240,&AF_S,msg,extra?T_THEME:T_MID,T_BG,1);
         old_error=gr_error;old_db=db;
     }

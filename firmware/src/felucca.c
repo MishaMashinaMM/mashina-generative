@@ -197,8 +197,6 @@ static uint16_t grdb_profile_id,grdb_song_id;
 static void grdb_prepare_draft(void);
 #if !FELUCCA_OTA
 static int grweb_upload_active(void);
-static void gr_update_arm(void);
-static int gr_update_armed(void);
 #endif
 static void grdb_song_edit(unsigned op,unsigned row,int32_t value);
 static inline uint32_t irq_save(void);

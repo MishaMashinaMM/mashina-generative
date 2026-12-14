@@ -2362,9 +2362,6 @@ static void ui_input(void)
         {gr_toggle();gui_page=GUI_PLAY;}
     }
     if((held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
-#if GR_NATIVE_SONG && !FELUCCA_OTA
-    if((held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTUP])))gr_update_arm();
-#endif
 
 #else
     (void)fm1_input_edges(0);
