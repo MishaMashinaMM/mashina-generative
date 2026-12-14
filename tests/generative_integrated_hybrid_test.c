@@ -56,8 +56,8 @@ int main(void){
         assert(energy>0);
     }
     reset();
-    gf_profile profile={.name="Integrated hybrid",.global={1729,2,GG_DORIAN,4,4,4,60,80,20,0,30},.bpm=140};
-    gg_harmony harmony;gp_pattern pat={.name="Integrated hybrid",.bpm=140,.bars=4,.beats=4,.unit=4};
+    gf_profile profile={.name="Hybrid band",.global={1729,2,GG_DORIAN,4,4,4,60,80,20,0,30},.bpm=140};
+    gg_harmony harmony;gp_pattern pat={.name="Hybrid band",.bpm=140,.bars=4,.beats=4,.unit=4};
     gt_route route[4]={{1,0,0},{10,0,0},{3,0,0},{4,0,0}};
     gt_image image={events,8*CAP,0,0,0};gt_clock clock={0};
     const unsigned eng[4]={ENGI_ANALOG,ENGI_DRUMAC,ENGI_FM6,ENGI_LOFI};
