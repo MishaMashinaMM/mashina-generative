@@ -91,13 +91,14 @@ static int grdb_no_prog(void *ctx,uint32_t off,const void *src,uint32_t n){
 #if GR_NATIVE_SONG
 /* Both callbacks are bound only after a successful verified GDB1 open.
  * Gate only the actual RAM operation, never a whole transaction. */
+static uint8_t grdb_init_busy;
 static int grdb_can_write(void){
     return grdb_write_busy&&grdb_store.ready&&!grdb_store.cur.pending&&
            !gr_running&&!gr_request&&!gr_song_mode;
 }
 static int grdb_erase(void *ctx,uint8_t sector){
     (void)ctx;
-    if(!grdb_can_write()||sector>=SS_PHYS)return -1;
+    if(grdb_init_busy||!grdb_can_write()||sector>=SS_PHYS)return -1;
     uint32_t off=FL_DATA_LO+(uint32_t)sector*SS_PAGE,took;
     uint32_t stage=flash_checkpoint_begin(DBG_FLASH_ERASE);
     lcd_sync();
@@ -111,8 +112,13 @@ static int grdb_erase(void *ctx,uint8_t sector){
 }
 static int grdb_prog(void *ctx,uint32_t off,const void *src,uint32_t n){
     (void)ctx;
-    if(!grdb_can_write()||!n||n>256u||off>=SS_PHYS*SS_PAGE||
-       n>SS_PHYS*SS_PAGE-off||(off&255u)+n>256u)return -1;
+    if(!n||n>256u||off>=SS_PHYS*SS_PAGE||n>SS_PHYS*SS_PAGE-off||(off&255u)+n>256u)return -1;
+    if(grdb_init_busy){
+        /* First initialization can only program root-0 header and marker.
+         * No erase and no writes anywhere else, even if a caller errs. */
+        if(!grdb_write_busy||gr_running||gr_request||gr_song_mode||
+           !((off<SS_ROOT_BYTES&&n<=SS_ROOT_BYTES-off)||(off==SS_PAGE-4u&&n==4u)))return -1;
+    }else if(!grdb_can_write())return -1;
     uint32_t stage=flash_checkpoint_begin(DBG_FLASH_PROG),took;
     lcd_sync();
     uint32_t f=irq_save();
@@ -122,6 +128,24 @@ static int grdb_prog(void *ctx,uint32_t off,const void *src,uint32_t n){
     grdb_hal_write_gate=0;
     irq_restore(f);flash_checkpoint_end(stage);
     return rc;
+}
+static void grdb_init_blank(void){
+    if(gr_running||gr_request||gr_song_mode||grdb_write_busy||grdb_store.ready)return;
+    lcd_sync();
+    uint32_t f=irq_save(),id=FL_FAR(fl_jedec_ram)();
+    irq_restore(f);
+    if(id!=0x856014u&&id!=0xB36014u){grdb_status=SS_IO;return;}
+    ss_io io={0,grdb_read,grdb_no_erase,grdb_prog};
+    f=irq_save();grdb_write_busy=1;grdb_init_busy=1;RING_PUBLISH();
+    gr_silence();audio_silence();irq_restore(f);
+    grdb_status=gb_init_blank(&grdb_store,io);
+    f=irq_save();grdb_init_busy=0;grdb_hal_write_gate=0;
+    gr_discard_input();RING_PUBLISH();grdb_write_busy=0;irq_restore(f);
+    if(!grdb_status){
+        grdb_store.io.erase=grdb_erase;
+        grdb_selected=grdb_loaded=0;grdb_type=GB_PATTERN;
+        grdb_status=gb_measure(&grdb_store,&grdb_stats);
+    }
 }
 static void grdb_save_new(void){
     if(gr_running||gr_request||gr_song_mode||grdb_type!=GB_PATTERN||

@@ -2221,7 +2221,15 @@ static void ui_input(void)
             }
         }
 #if FELUCCA_FLASH
-        if(pressed&(1u<<panel.btn[B_HOME]))grdb_probe();
+        if(pressed&(1u<<panel.btn[B_HOME])){
+#if GR_NATIVE_SONG
+            /* Explicit two-button action on the audit screen. No existing
+             * or nonblank media will be erased, even after confirmation. */
+            if(fm1_in.buttons&(1u<<panel.btn[B_GLO]))grdb_init_blank();
+            else
+#endif
+            grdb_probe();
+        }
         int32_t sel=panel_enc(EN_SELECT);
         if(sel)grdb_move(sel>0?1:-1);
         if(pressed&(1u<<panel.btn[B_SAVE])){

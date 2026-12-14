@@ -25,6 +25,33 @@ static int gb_open(ss_store *s,ss_io io){
     return rc;
 }
 static int gb_ready(ss_store *s){return s&&s->ready&&!s->cur.pending;}
+enum { GB_NOT_BLANK=-30 };
+/* Explicit blank-media initialization. Inspect ALL 73 physical sectors,
+ * not just the two roots: old firmware may have data outside root sectors.
+ * Never erase anything here. A torn first initialization can be retried
+ * only after external recovery/erase; an existing database is opened,
+ * never reset, by the caller. No implicit formatting on open failure. */
+static int gb_init_blank(ss_store *s,ss_io io){
+    uint8_t b[SS_ROOT_BYTES],mark[4],verify[SS_ROOT_BYTES];
+    ss_root r;
+    if(!s||!io.read||!io.erase||!io.prog)return SS_BAD;
+    s->ready=0;s->index_valid=0;s->index_complete=0;s->index_count=0;s->index=0;s->io=io;
+    for(unsigned sector=0;sector<SS_PHYS;sector++){
+        if(io.read(io.ctx,sector*SS_PAGE,s->scratch,SS_PAGE))return SS_IO;
+        for(unsigned j=0;j<SS_PAGE;j++)if(s->scratch[j]!=255u)return GB_NOT_BLANK;
+    }
+    memset(&r,0,sizeof r);
+    for(unsigned i=0;i<SS_LOG;i++)r.map[i]=SS_NONE;
+    ss_p32(b,SS_ROOT);ss_p32(b+4,0);ss_p16(b+8,0);
+    for(unsigned i=0;i<SS_LOG;i++){b[10+5*i]=SS_NONE;ss_p32(b+11+5*i,0);}
+    ss_p32(b+sizeof b-4,ss_crc(b,sizeof b-4));ss_p32(mark,SS_MARK);
+    /* Root marker last. Both roots were verified erased, so a first commit
+     * requires programming only; there is no destructive callback. */
+    if(ss_program(s,0,b,sizeof b)||
+       io.read(io.ctx,0,verify,sizeof verify)||memcmp(b,verify,sizeof b)||
+       ss_program(s,SS_PAGE-4u,mark,4))return SS_IO;
+    return gb_open(s,io);
+}
 static int gb_save_pattern(ss_store *s,uint16_t id,const gp_pattern *p,uint8_t *buf,size_t cap){
     size_t n;int rc;
     if(!gb_ready(s)||!id)return SS_BAD;

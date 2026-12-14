@@ -192,6 +192,7 @@ static uint8_t grdb_type;
 static void grdb_service(void);
 static void grdb_switch_type(void);
 static void grdb_save_new(void);
+static void grdb_init_blank(void);
 #endif
 #endif
 #include "ui_draw.c"
