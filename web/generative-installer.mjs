@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 import {productOf,logicalImage,sha256hex,Package} from "./fm1pkg.js";
 import {Updater,PORT_RE} from "./fm1ota.js";
+import {makeInstallerProgress} from "./generative-installer-progress.mjs";
 const $=id=>document.getElementById(id);
 const PRODUCT="FM-1_940",FILE="firmware/mashina-generative-0.1-test.fwsc";
 let busy=false;
@@ -10,6 +11,11 @@ function state(){for(const id of ["install","resume"])$(id).disabled=busy||!$("c
 $("confirm").onchange=()=>{state();if(!busy)status($("confirm").checked?"Ready — select Verify and install or Resume.":"Waiting for confirmation.");};
 async function run(resume){
     if(busy||!$("confirm").checked)return;busy=true;state();$("log").textContent="";
+    const progress=makeInstallerProgress({status,log,progress:done=>{
+        const bar=$("progress");bar.max=1;
+        if(done)bar.value=1;else bar.removeAttribute("value");
+    }});
+    $("progress").value=0;
     try{
         status("Verifying package and manifest…");
         const response=await fetch(FILE,{cache:"no-store"}),manifest=await fetch("firmware/SHA256SUMS",{cache:"no-store"});
@@ -25,11 +31,11 @@ async function run(resume){
         if(ins.length!==1||outs.length!==1)throw Error("Connect exactly one FM1-like MIDI input and output; disconnect other gear.");
         log("Input: "+ins[0].name+" / Output: "+outs[0].name);
         const updater=new Updater(access,log);
-        const step=(name,value)=>{status(name+(value===undefined?"":" · "+value));log(name+(value===undefined?"":" "+value));if(name==="write"&&Number.isFinite(value)){$("progress").max=image.length;$("progress").value=Math.min(value,image.length);}};
+        const {step}=progress;
         if(resume){if(!await updater.resume(image,step,PRODUCT))throw Error("No resumable update completed. Keep this exact package for recovery.");}
         else await updater.install(image,PRODUCT,step);
         $("progress").max=1;$("progress").value=1;status("Firmware identity verified. Test sound before initializing storage.");
-    }catch(e){status("Stopped: "+e.message);log(e.stack||e.message);}
-    finally{busy=false;state();}
+    }catch(e){progress.finish();$("progress").value=0;status("Stopped: "+e.message);log(e.stack||e.message);}
+    finally{progress.finish();busy=false;state();}
 }
 $("install").onclick=()=>run(false);$("resume").onclick=()=>run(true);$("confirm").onchange();

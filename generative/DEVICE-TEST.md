@@ -12,3 +12,5 @@ Extract the complete GitHub Actions artifact, open PowerShell in the extracted f
 6. Report crashes, CPU load, audible glitches and any UI issues. Do not test physical power interruption during flash writes.
 
 The package and loader tests are software simulations. Real hardware behavior, Bluetooth pairing UI and persistent hardware preferences remain unverified/unimplemented. No automatic restoration on boot.
+
+Installer report: the live verification/writing request counter updates in place. The report retains stage transitions, final request totals, and errors. The activity bar is indeterminate until completion because request counts are not byte counts or reliable flash-write percentages. This is the convention for subsequent installer UIs.
