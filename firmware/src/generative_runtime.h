@@ -19,6 +19,7 @@ static int gr_error;
 #if GR_NATIVE_SONG
 /* 0=pattern, 1=song prepared, 2=song playing, 3=restore pattern image. */
 static volatile uint8_t gr_song_mode;
+static volatile uint8_t grdb_write_busy;
 static int gr_song_begin(void);
 static int gr_song_advance(unsigned n);
 static void gr_song_end(void);
@@ -51,6 +52,11 @@ static void gr_abort(void){
     gr_request=0;RING_PUBLISH();gr_running=0;
 }
 static int gr_audio_block(unsigned n,int abort){
+#if GR_NATIVE_SONG
+    /* Storage writes run only while stopped. Silence on every block while
+     * the foreground owns flash; queued live input is discarded. */
+    if(grdb_write_busy){gr_silence();return 1;}
+#endif
     if(abort){gr_abort();return 0;}
     if(gr_request==2u){
         gr_abort();return 1;

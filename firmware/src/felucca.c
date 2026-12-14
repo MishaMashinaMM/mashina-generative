@@ -191,6 +191,7 @@ static void grdb_load_selected(void);
 static uint8_t grdb_type;
 static void grdb_service(void);
 static void grdb_switch_type(void);
+static void grdb_save_new(void);
 #endif
 #endif
 #include "ui_draw.c"
@@ -207,8 +208,15 @@ static void grdb_switch_type(void);
 #define FL_LED_QUIET() fm1__led_lines(0)
 #define FL_WRITE_CHECKPOINT() fm1_wdt_feed()
 #if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT
-/* HAL-level write denial, including direct legacy flash callers. */
+/* Only the new database's synchronous callback may arm the HAL gate.
+ * The flag lives in RAM and is set only inside an IRQ-disabled window.
+ * No settings, OTA, legacy preset or out-of-region writes are admitted. */
+#if GR_NATIVE_SONG
+static volatile uint8_t grdb_hal_write_gate;
+#define FL_RANGE_OK(off,n) (grdb_hal_write_gate && (n)!=0u && FL_IN(off,n,FL_DATA_LO,FL_DATA_HI))
+#else
 #define FL_RANGE_OK(off,n) 0
+#endif
 #endif
 #include "fm1_flash.h"
 #include "fm1_clk320.h"          /* (0.9.12) MENU > SYSTEM > CPU CLOCK 320 MHZ's switch (curist's, MIT; main.c) */

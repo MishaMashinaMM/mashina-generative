@@ -2224,7 +2224,13 @@ static void ui_input(void)
         if(pressed&(1u<<panel.btn[B_HOME]))grdb_probe();
         int32_t sel=panel_enc(EN_SELECT);
         if(sel)grdb_move(sel>0?1:-1);
-        if(pressed&(1u<<panel.btn[B_SAVE]))grdb_load_selected();
+        if(pressed&(1u<<panel.btn[B_SAVE])){
+#if GR_NATIVE_SONG
+            if(fm1_in.buttons&(1u<<panel.btn[B_GLO]))grdb_save_new();
+            else
+#endif
+            grdb_load_selected();
+        }
 #endif
     }
     if(pressed&(1u<<panel.btn[B_PLAY]))gr_toggle();

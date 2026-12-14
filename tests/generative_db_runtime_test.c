@@ -33,6 +33,14 @@ int main(void){
     assert(gr_generate(&w,&p,1)==GG_INVALID);
     assert(!gr_generate(&w,&p,15)&&w.has_profile);
     assert(!denied);
+    /* Fresh ID save preserves existing objects. Missing/invalid stores do
+     * not format, and failed read-only saves cannot publish an ID. */
+    uint16_t fresh=999;
+    assert(gbr_save_new(&store,&w,wire,sizeof wire,&fresh)==SS_IO&&fresh==999&&denied);
+    assert(!gb_open(&store,rw));
+    assert(!gbr_save_new(&store,&w,wire,sizeof wire,&fresh)&&fresh==31);
+    assert(!gbr_load(&store,12,&w,wire,sizeof wire)&&w.pattern.bpm==120);
+    assert(!gbr_load(&store,31,&w,wire,sizeof wire)&&w.pattern.bpm==140);
     puts("Read-only database browse and atomic active-pattern load passed");
     return 0;
 }

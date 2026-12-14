@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Read-only native audit. No auto-format, erase, program or legacy import.
- * Called in foreground only while generated playback is stopped.
+ * Native audit. Only verified GDB1 stores admit guarded save-as-new.
+ * No auto-format or legacy import. Writes run in foreground while stopped.
  * Separate flash ownership from inherited flash_ok (kept zero).
  */
 #define STUDIO_FREESTANDING 1
@@ -88,6 +88,62 @@ static int grdb_no_erase(void *ctx,uint8_t sector){(void)ctx;(void)sector;return
 static int grdb_no_prog(void *ctx,uint32_t off,const void *src,uint32_t n){
     (void)ctx;(void)off;(void)src;(void)n;return -1;
 }
+#if GR_NATIVE_SONG
+/* Both callbacks are bound only after a successful verified GDB1 open.
+ * Gate only the actual RAM operation, never a whole transaction. */
+static int grdb_can_write(void){
+    return grdb_write_busy&&grdb_store.ready&&!grdb_store.cur.pending&&
+           !gr_running&&!gr_request&&!gr_song_mode;
+}
+static int grdb_erase(void *ctx,uint8_t sector){
+    (void)ctx;
+    if(!grdb_can_write()||sector>=SS_PHYS)return -1;
+    uint32_t off=FL_DATA_LO+(uint32_t)sector*SS_PAGE,took;
+    uint32_t stage=flash_checkpoint_begin(DBG_FLASH_ERASE);
+    lcd_sync();
+    uint32_t f=irq_save();
+    FL_LED_QUIET();audio_silence();
+    grdb_hal_write_gate=1;
+    int rc=FL_FAR(fl_erase4k_ram)(off,&took);
+    grdb_hal_write_gate=0;
+    irq_restore(f);flash_checkpoint_end(stage);
+    return rc;
+}
+static int grdb_prog(void *ctx,uint32_t off,const void *src,uint32_t n){
+    (void)ctx;
+    if(!grdb_can_write()||!n||n>256u||off>=SS_PHYS*SS_PAGE||
+       n>SS_PHYS*SS_PAGE-off||(off&255u)+n>256u)return -1;
+    uint32_t stage=flash_checkpoint_begin(DBG_FLASH_PROG),took;
+    lcd_sync();
+    uint32_t f=irq_save();
+    FL_LED_QUIET();audio_silence();
+    grdb_hal_write_gate=1;
+    int rc=FL_FAR(fl_prog_ram)(FL_DATA_LO+off,src,n,&took);
+    grdb_hal_write_gate=0;
+    irq_restore(f);flash_checkpoint_end(stage);
+    return rc;
+}
+static void grdb_save_new(void){
+    if(gr_running||gr_request||gr_song_mode||grdb_type!=GB_PATTERN||
+       !grdb_store.ready||!gr_work.valid||grdb_status!=SS_OK)return;
+    uint16_t id=0;
+    /* Exclusive foreground transaction. Silence input before the first
+     * erase/program, then leave audio owner in charge of voice state. */
+    uint32_t f=irq_save();
+    grdb_write_busy=1;RING_PUBLISH();
+    gr_silence();audio_silence();
+    irq_restore(f);
+    grdb_status=gbr_save_new(&grdb_store,&gr_work,grdb_wire,sizeof grdb_wire,&id);
+    if(!grdb_status){
+        grdb_selected=grdb_loaded=id;
+        grdb_status=gb_measure(&grdb_store,&grdb_stats);
+    }
+    /* Failed COW I/O invalidates the handle. HOME must re-open before retry. */
+    f=irq_save();
+    grdb_hal_write_gate=0;gr_discard_input();RING_PUBLISH();grdb_write_busy=0;
+    irq_restore(f);
+}
+#endif
 static void grdb_probe(void){
     if(gr_running||gr_request)return;
 #if GR_NATIVE_SONG
@@ -102,6 +158,9 @@ static void grdb_probe(void){
     ss_io io={0,grdb_read,grdb_no_erase,grdb_no_prog};
     grdb_status=gb_open(&grdb_store,io);
     if(!grdb_status)grdb_status=gb_measure(&grdb_store,&grdb_stats);
+#if GR_NATIVE_SONG
+    if(!grdb_status){grdb_store.io.erase=grdb_erase;grdb_store.io.prog=grdb_prog;}
+#endif
     if(!grdb_status){
 #if GR_NATIVE_SONG
         grdb_status=gbr_browse_type(&grdb_store,grdb_type,0,1,&grdb_selected);

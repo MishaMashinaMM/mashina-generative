@@ -42,4 +42,28 @@ static int gbr_load(ss_store *s,uint16_t id,gr_workspace *w,uint8_t *wire,size_t
     w->pattern=p;w->image=im;w->bank=(uint8_t)bank;w->valid=1;w->has_profile=0;
     return SS_OK;
 }
+/* Save as a fresh object. Never overwrite a referenced or existing pattern
+ * from an ambiguous panel gesture. No auto-format or ID reuse on failure. */
+static int gbr_save_new(ss_store *s,const gr_workspace *w,uint8_t *wire,size_t cap,uint16_t *out){
+    uint32_t off=0;uint16_t highest=0,id;so_rec r;int rc;
+    if(!gb_ready(s)||!w||!w->valid||!out)return SS_BAD;
+    if(w->clock.running)return SS_BUSY;
+    while(off<SS_BYTES){
+        if((rc=so_next(s,off,&r)))return rc;
+        if(r.type==GB_PATTERN&&r.id>highest)highest=r.id;
+        off+=r.span;
+    }
+    if(highest<65535u)id=highest+1u;
+    else{
+        for(id=1;id;id++){
+            rc=so_find(s,GB_PATTERN,id,&r);
+            if(rc==SS_MISSING)break;
+            if(rc)return rc;
+        }
+        if(!id)return SS_FULL;
+    }
+    rc=gb_save_pattern(s,id,&w->pattern,wire,cap);
+    if(!rc)*out=id;
+    return rc;
+}
 #endif
