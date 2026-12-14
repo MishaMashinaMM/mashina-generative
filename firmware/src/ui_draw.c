@@ -2596,6 +2596,7 @@ static void ui_draw(void)
     static uint8_t old_page=255,old_sub,old_track,old_batt=255,old_load=255,old_run=255,old_dirty=255;
     static gui_field old[4];
     static int old_error=999,old_db=999;
+    static unsigned old_cursor=65535u;
     unsigned t=gui_track(),pg=gui_sub[gui_page],dirty=gui_dirty();
     int change=old_page!=gui_page||old_sub!=pg||old_track!=t;
     int db=0;
@@ -2629,6 +2630,7 @@ static void ui_draw(void)
             if(v.hex){static const char hx[]="0123456789ABCDEF";for(unsigned i=0;i<8;i++)b[i]=hx[(v.value>>(28-4*i))&15u];b[8]=0;}
             else if(gui_page==GUI_MIX&&pg==1&&k==0)fmt_int(b,(int32_t)v.value-36);
             else if(gui_page==GUI_MIX&&!pg&&k==2)fmt_int(b,(int32_t)v.value-64);
+            else if(gui_page==GUI_SONG&&!pg&&k==3)fmt_int(b,(int32_t)v.value-36);
 #if GR_NATIVE_SONG
             else if(gui_page==GUI_SOUND){
                 unsigned e=gui_sound_engine(t);
@@ -2652,11 +2654,31 @@ static void ui_draw(void)
         cv_text(ink_in(&AF_S,key,56),135,&AF_S,key,T_MID);
         cv_blit(2+60*k,51);lcd_sync();
     }
-    if(change||old_error!=gr_error||old_db!=db||old_dirty!=dirty){
+    unsigned cursor=gui_page==GUI_NOTE?gui_note_clamp(t):0;
+#if GR_NATIVE_SONG
+    if(gui_page==GUI_SONG)cursor=gui_row_clamp()+(grdb_song_dirty?2048u:0);
+#endif
+    if(change||old_error!=gr_error||old_db!=db||old_dirty!=dirty||old_cursor!=cursor){
+        old_cursor=cursor;
         char footer[32]="T1  SELECT TRACK";footer[1]=(char)('1'+t);
         const char *msg=gr_error==GG_FULL?"PATTERN FULL":gr_error?"CHECK RULES / LOCKS":gui_page==GUI_DB?
             db==-30?"NONBLANK: REFUSED":db?"HOME: SCAN / GLO+HOME: INIT":"SELECT ID / SAVE LOAD":
             gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":gui_page==GUI_SOUND?"EDIT SOUND / PRESET SELECT":"REC: GENERATE / PLAY: LOOP";
+        if(gui_page==GUI_NOTE){
+            char n[12];fmt_int(n,(int32_t)gui_note_clamp(t)+1);
+            memcpy(footer,"NOTE ",5);unsigned j=5;for(unsigned i=0;n[i]&&j<18;i++)footer[j++]=n[i];
+            memcpy(footer+j," / PRESET",10);
+            if(!gr_error)msg="REC: INSERT / OCT-: DELETE";
+        }
+#if GR_NATIVE_SONG
+        if(gui_page==GUI_SONG){
+            char n[12];fmt_int(n,(int32_t)gui_row_clamp()+1);
+            memcpy(footer,"ROW ",4);unsigned j=4;for(unsigned i=0;n[i]&&j<18;i++)footer[j++]=n[i];
+            const char *tail=grdb_song_dirty?" / UNSAVED":" / SELECT";
+            while(*tail&&j<31)footer[j++]=*tail++;footer[j]=0;
+            if(!gr_error)msg=db?"SONG ERROR / CHECK STORAGE":pg?"SAVE: NEW / PLAY":"REC: INSERT / OCT-: DELETE";
+        }
+#endif
         draw_text_line(0,205,240,&AF_S,footer,T_TEXT,T_BG,1);
         draw_text_line(0,223,240,&AF_S,msg,T_THEME,T_BG,1);
         old_error=gr_error;old_db=db;

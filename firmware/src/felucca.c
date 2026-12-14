@@ -190,6 +190,10 @@ static void grdb_load_selected(void);
 #if GR_NATIVE_SONG
 static uint8_t grdb_type;
 static uint16_t grdb_profile_id;
+static void grdb_prepare_draft(void);
+static void grdb_song_edit(unsigned op,unsigned row,int32_t value);
+static inline uint32_t irq_save(void);
+static inline void irq_restore(uint32_t f);
 static void grdb_service(void);
 static void grdb_switch_type(void);
 static void grdb_save_new(void);
@@ -200,6 +204,8 @@ static void grdb_init_blank(void);
 #if GR_NATIVE_SONG
 #define STUDIO_FREESTANDING 1
 #include "generative_sound_native.h"
+static gb_song grdb_song;
+static uint8_t grdb_song_dirty;
 #endif
 #include "generative_ui.h"
 #endif

@@ -85,6 +85,21 @@ static int gb_load_profile(ss_store *s,uint16_t id,gf_profile *p){
     if((rc=ss_read(s,r.off+SO_HEAD,b,sizeof b)))return rc;
     return gf_decode(p,b,sizeof b)?SS_BAD:SS_OK;
 }
+/* Arrangement draft edit helpers. All row moves remain in the caller's
+ * fixed-capacity buffer. The on-disk object is unchanged until saved. */
+static int gb_song_insert(gb_song *s,unsigned at,gb_row row,unsigned cap){
+    if(!s||!s->rows||at>s->count||s->count>cap||cap>GB_ROWS||
+       !row.pattern||!row.repeat||row.repeat>127||(row.bpm&&(row.bpm<20||row.bpm>300))||
+       row.transpose< -36||row.transpose>36)return SS_BAD;
+    if(s->count==cap)return SS_FULL;
+    for(unsigned j=s->count;j>at;j--)s->rows[j]=s->rows[j-1];
+    s->rows[at]=row;s->count++;return SS_OK;
+}
+static int gb_song_remove(gb_song *s,unsigned at){
+    if(!s||!s->rows||at>=s->count)return SS_BAD;
+    for(unsigned j=at;j+1u<s->count;j++)s->rows[j]=s->rows[j+1];
+    s->count--;return SS_OK;
+}
 static int gb_row_ok(gb_row r){
     return r.pattern&&r.repeat&&r.repeat<=127&&(!r.bpm||(r.bpm>=20&&r.bpm<=300))&&r.transpose>=-36&&r.transpose<=36;
 }

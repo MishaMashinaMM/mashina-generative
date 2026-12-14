@@ -2,11 +2,11 @@
  * First dedicated GENERATIVE panel pages. State is foreground-owned.
  * Keep page memory separate for each family, not inherited UI layers.
  */
-enum { GUI_GLOBAL, GUI_PART, GUI_ACTION, GUI_MIX, GUI_DB, GUI_PLAY, GUI_SOUND, GUI_N };
+enum { GUI_GLOBAL, GUI_PART, GUI_ACTION, GUI_MIX, GUI_DB, GUI_PLAY, GUI_SOUND, GUI_NOTE, GUI_SONG, GUI_N };
 enum { GUI_GENERATE, GUI_REGEN, GUI_VARIATION, GUI_MUTATE, GUI_CONTINUE };
 static uint8_t gui_page,gui_sub[GUI_N],gui_action,gui_amount=25,gui_extra=1;
-static const uint8_t gui_pages[GUI_N]={3,4,1,2,1,1,12};
-static const char *const gui_page_name[GUI_N]={"GLOBAL RULES","TRACK RULES","COMPOSE","MIXER","LIBRARY","PLAYBACK","SOUND"};
+static const uint8_t gui_pages[GUI_N]={3,4,1,2,1,1,12,1,2};
+static const char *const gui_page_name[GUI_N]={"GLOBAL RULES","TRACK RULES","COMPOSE","MIXER","LIBRARY","PLAYBACK","SOUND","NOTE EDIT","SONG EDIT"};
 static const char *const gui_roles[]={"OFF","BASS","LEAD","PAD","CHORD","ARP","COUNTER","TEXTURE","DRUMS"};
 static const char *const gui_scales[]={"MAJOR","MINOR","DORIAN","MIXOLYD","PHRYG","LYDIAN","LOCRIAN"};
 static const char *const gui_roots[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
@@ -113,6 +113,66 @@ static void gui_sound_turn(unsigned t,unsigned pg,unsigned k,int32_t delta){
     gr_error=rc?GG_INVALID:GG_OK;
 }
 #endif
+static uint16_t gui_note_index[4],gui_song_row;
+static unsigned gui_note_clamp(unsigned t){
+    unsigned n=gr_work.valid?(unsigned)gr_work.pattern.tracks[t].count:0;
+    if(!n)gui_note_index[t]=0;
+    else if(gui_note_index[t]>=n)gui_note_index[t]=(uint16_t)(n-1u);
+    return gui_note_index[t];
+}
+static void gui_note_change(unsigned op,unsigned k,int32_t delta){
+    unsigned t=gui_track(),i=gui_note_clamp(t),selected=i;
+    if(!gr_work.valid){gr_error=GG_INVALID;return;}
+    const gg_buffer *b=&gr_work.pattern.tracks[t];
+    unsigned len=gp_length(gr_work.pattern.bars,gr_work.pattern.beats,gr_work.pattern.unit);
+    gg_note n=b->count?b->notes[i]:(gg_note){0,120,60,100};
+    if(op==GR_NOTE_INSERT){
+        unsigned at=b->count?n.start+n.dur:0;
+        if(at>=len){gr_error=GG_INVALID;return;}
+        n.start=(uint16_t)at;if(n.dur>len-at)n.dur=(uint16_t)(len-at);
+#if GR_NATIVE_SONG
+        if(!b->count&&gui_sound_engine(t)==GJ_DRUM)n.pitch=36;
+#endif
+    }else if(op==GR_NOTE_REPLACE){
+        if(!b->count)return;
+        if(k==0)n.pitch=(uint8_t)clamp((int32_t)n.pitch+delta,0,127);
+        else if(k==1)n.start=(uint16_t)clamp((int32_t)n.start+delta,0,(int32_t)(len-n.dur));
+        else if(k==2)n.dur=(uint16_t)clamp((int32_t)n.dur+delta,1,(int32_t)(len-n.start));
+        else n.vel=(uint8_t)clamp((int32_t)n.vel+delta,1,127);
+    }
+    gr_error=gr_note_edit(&gr_work,t,i,op,n,&selected);
+    if(!gr_error){gui_note_index[t]=(uint16_t)selected;
+#if FELUCCA_FLASH
+        grdb_loaded=0;
+#endif
+    }
+}
+#if GR_NATIVE_SONG
+static unsigned gui_row_clamp(void){
+    if(!grdb_song.count)gui_song_row=0;
+    else if(gui_song_row>=grdb_song.count)gui_song_row=grdb_song.count-1u;
+    return gui_song_row;
+}
+static void gui_song_turn(unsigned pg,unsigned k,int32_t d){
+    if(!d)return;
+    unsigned row=gui_row_clamp();
+    if(!pg){
+        if(!grdb_song.count)return;
+        gb_row *r=&grdb_song.rows[row];
+        if(!k){grdb_song_edit(2,row,d);return;}
+        if(k==1)r->repeat=(uint16_t)clamp((int32_t)r->repeat+d,1,127);
+        if(k==2){int x=(r->bpm?r->bpm-19:0)+d;x=clamp(x,0,281);r->bpm=x?(uint16_t)(x+19):0;}
+        if(k==3)r->transpose=(int8_t)clamp((int32_t)r->transpose+d,-36,36);
+    }else{
+        if(!grdb_song.rows)return;
+        if(k==0)grdb_song.bpm=(uint16_t)clamp((int32_t)grdb_song.bpm+d,20,300);
+        if(k==1)grdb_song.loop=(uint8_t)clamp((int32_t)grdb_song.loop+d,0,1);
+        if(k==2)grdb_song.passes=(uint16_t)clamp((int32_t)grdb_song.passes+d,1,127);
+        if(k==3)return;
+    }
+    grdb_song_dirty=1;
+}
+#endif
 static unsigned gui_max_bars(unsigned beats,unsigned unit){
     unsigned n=65535u/(beats*GG_PPQN*4u/unit);return n>GG_BARS?GG_BARS:n;
 }
@@ -126,6 +186,33 @@ static gui_field gui_get(unsigned k){
     unsigned pg=gui_sub[gui_page],t=gui_track();
 #if GR_NATIVE_SONG
     if(gui_page==GUI_SOUND)return gui_sound_get(t,pg,k);
+#endif
+    if(gui_page==GUI_NOTE){
+        unsigned i=gui_note_clamp(t);
+        if(!gr_work.valid||!gr_work.pattern.tracks[t].count)return (gui_field){"EMPTY","-",0,0,0,0};
+        gg_note n=gr_work.pattern.tracks[t].notes[i];
+        unsigned len=gp_length(gr_work.pattern.bars,gr_work.pattern.beats,gr_work.pattern.unit);
+        if(k==0)return gui_number("PITCH",n.pitch,0,127);
+        if(k==1)return gui_number("START",n.start,0,len-n.dur);
+        if(k==2)return gui_number("LENGTH",n.dur,1,len-n.start);
+        return gui_number("VELOCITY",n.vel,1,127);
+    }
+#if GR_NATIVE_SONG
+    if(gui_page==GUI_SONG){
+        if(!pg){
+            unsigned row=gui_row_clamp();
+            if(!grdb_song.count)return (gui_field){"EMPTY","-",0,0,0,0};
+            gb_row r=grdb_song.rows[row];
+            if(k==0)return gui_number("PATTERN",r.pattern,1,65535);
+            if(k==1)return gui_number("REPEAT",r.repeat,1,127);
+            if(k==2)return (gui_field){"BPM",r.bpm?0:"SONG",r.bpm,0,300,0};
+            return gui_number("TRANS",r.transpose+36,0,72);
+        }
+        if(k==0)return gui_number("BPM",grdb_song.bpm?grdb_song.bpm:120,20,300);
+        if(k==1)return (gui_field){"MODE",grdb_song.loop?"LOOP":"FINITE",grdb_song.loop,0,1,0};
+        if(k==2)return gui_number("PASSES",grdb_song.passes?grdb_song.passes:1,1,127);
+        return gui_number("ROWS",grdb_song.count,0,GB_ROWS);
+    }
 #endif
     if(gui_page==GUI_GLOBAL){
         if(pg==0){
@@ -214,6 +301,10 @@ static void gui_turn(unsigned k,int32_t d){
     gui_field f=gui_get(k);unsigned pg=gui_sub[gui_page],t=gui_track();
 #if GR_NATIVE_SONG
     if(gui_page==GUI_SOUND){gui_sound_turn(t,pg,k,d);return;}
+#endif
+    if(gui_page==GUI_NOTE){gui_note_change(GR_NOTE_REPLACE,k,d);return;}
+#if GR_NATIVE_SONG
+    if(gui_page==GUI_SONG){gui_song_turn(pg,k,d);return;}
 #endif
     if(f.hex&&gui_page==GUI_GLOBAL){g->seed+=(uint32_t)d;return;}
     if(f.hex&&gui_page==GUI_PART){gr_edit.variant[t]+=(uint32_t)d;return;}

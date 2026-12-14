@@ -21,6 +21,7 @@ static uint16_t grdb_profile_id,grdb_song_id;
 static gs_player grdb_player;
 static gb_song grdb_song;
 static gb_row grdb_rows[GB_ROWS];
+static uint8_t grdb_song_dirty;
 static gt_event grdb_next_events[GR_EVENTS] __attribute__((section(".pool")));
 static gp_pattern grdb_scratch;
 static void grdb_restore_pattern(void){
@@ -35,11 +36,10 @@ static int gr_song_advance(unsigned n){
     return rc||!grdb_player.running;
 }
 static void gr_song_end(void){gs_stop(&grdb_player,gr_sink,0);}
-static void grdb_prepare_song(void){
+static void grdb_prepare_draft(void){
+    if(gr_running||gr_request||gr_song_mode||!gb_ready(&grdb_store)||!grdb_song.count){grdb_status=SS_BAD;return;}
     gt_route route[4];gr_routes(route);
     unsigned drums=0;
-    grdb_status=gb_load_song(&grdb_store,grdb_selected,&grdb_song,grdb_rows,GB_ROWS,grdb_wire,sizeof grdb_wire);
-    if(grdb_status)return;
     for(unsigned t=0;t<4;t++){
         if(trk[t].eng_req==ENGI_DRUMAC)drums|=1u<<t;
         grdb_scratch.tracks[t]=(gg_buffer){gr_work.banks[gr_work.bank^1u][t],GR_NOTES,0};
@@ -48,7 +48,35 @@ static void grdb_prepare_song(void){
     grdb_player.image[1]=(gt_image){grdb_next_events,GR_EVENTS,0,0,0};
     grdb_status=gs_prepare(&grdb_player,&grdb_store,&grdb_song,route,drums,&grdb_scratch,grdb_wire,sizeof grdb_wire);
     if(grdb_status){grdb_restore_pattern();return;}
-    grdb_song_id=grdb_selected;RING_PUBLISH();gr_song_mode=1u;
+    RING_PUBLISH();gr_song_mode=1u;
+}
+/* Draft shares the existing song-player row memory; never edit it while
+ * prepared/playing. Row pattern selection browses actual saved IDs. */
+static void grdb_song_edit(unsigned op,unsigned row,int32_t value){
+    if(gr_running||gr_request||gr_song_mode||!gb_ready(&grdb_store))return;
+    int rc=SS_OK;uint16_t id=0;
+    if(!grdb_song.rows){
+        memset(&grdb_song,0,sizeof grdb_song);memcpy(grdb_song.name,"Song",5);
+        grdb_song.rows=grdb_rows;grdb_song.bpm=gr_work.valid?gr_work.pattern.bpm:120;grdb_song.passes=1;
+    }
+    if(op==0){ /* insert at row, default to active saved pattern or first */
+        if(grdb_loaded)id=grdb_loaded;
+        else rc=gbr_browse(&grdb_store,0,1,&id);
+        if(!rc&&!id)rc=SS_MISSING;
+        if(!rc)rc=gb_song_insert(&grdb_song,row,(gb_row){id,1,0,0},GB_ROWS);
+    }else if(op==1)rc=gb_song_remove(&grdb_song,row);
+    else if(op==2){
+        if(row>=grdb_song.count)return;
+        rc=gbr_browse(&grdb_store,grdb_song.rows[row].pattern,value>0?1:-1,&id);
+        if(!rc&&!id)rc=SS_MISSING;
+        if(!rc)grdb_song.rows[row].pattern=id;
+    }else return;
+    grdb_status=rc;
+    if(!rc){grdb_song_dirty=1;grdb_song_id=0;}
+}
+static void grdb_load_song_draft(void){
+    grdb_status=gb_load_song(&grdb_store,grdb_selected,&grdb_song,grdb_rows,GB_ROWS,grdb_wire,sizeof grdb_wire);
+    if(!grdb_status){grdb_song_id=grdb_selected;grdb_song_dirty=0;}
 }
 /* Foreground prefetch owns only the inactive image while next_ready=0.
  * IRQ-off windows cover only snapshots/publication, never storage reads
@@ -152,7 +180,7 @@ static void grdb_init_blank(void){
 static void grdb_save_new(void){
     if(gr_running||gr_request||gr_song_mode||!grdb_store.ready||grdb_status!=SS_OK)return;
     uint16_t id=0;
-    if(grdb_type==GB_SONG)return; /* arrangement editor later */
+    if(grdb_type==GB_SONG&&!grdb_song.count)return;
     if(grdb_type==GB_PATTERN&&!gr_work.valid)return;
     if(grdb_type==GB_SOUND||grdb_type==GB_PROJECT){
         uint32_t irq=irq_save();
@@ -175,7 +203,8 @@ static void grdb_save_new(void){
     else{
         grdb_status=gbr_next_id(&grdb_store,grdb_type,&id);
         if(!grdb_status){
-            if(grdb_type==GB_PROFILE)grdb_status=gb_save_profile(&grdb_store,id,&gr_edit);
+            if(grdb_type==GB_SONG)grdb_status=gb_save_song(&grdb_store,id,&grdb_song,grdb_wire,sizeof grdb_wire);
+            else if(grdb_type==GB_PROFILE)grdb_status=gb_save_profile(&grdb_store,id,&gr_edit);
             else if(grdb_type==GB_SOUND)grdb_status=gj_save_sound(&grdb_store,id,&grdb_project.track[0].sound,grdb_wire,sizeof grdb_wire);
             else if(grdb_type==GB_PROJECT)grdb_status=gj_save(&grdb_store,id,&grdb_project,grdb_wire,sizeof grdb_wire);
         }
@@ -184,6 +213,7 @@ static void grdb_save_new(void){
         grdb_selected=id;
         if(grdb_type==GB_PATTERN)grdb_loaded=id;
         if(grdb_type==GB_PROFILE)grdb_profile_id=id;
+        if(grdb_type==GB_SONG){grdb_song_id=id;grdb_song_dirty=0;}
         grdb_status=gb_measure(&grdb_store,&grdb_stats);
     }
     /* Failed COW I/O invalidates the handle. HOME must re-open before retry. */
@@ -265,7 +295,7 @@ static void grdb_load_selected(void){
     if(gr_running||gr_request||!grdb_selected||!grdb_store.ready)return;
 #if GR_NATIVE_SONG
     if(gr_song_mode)return;
-    if(grdb_type==GB_SONG){grdb_prepare_song();return;}
+    if(grdb_type==GB_SONG){grdb_load_song_draft();return;}
     if(grdb_type==GB_PROFILE){
         grdb_status=gb_load_profile(&grdb_store,grdb_selected,&gr_edit);
         if(!grdb_status)grdb_profile_id=grdb_selected;

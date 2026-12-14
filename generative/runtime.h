@@ -148,4 +148,37 @@ static int gr_continue(gr_workspace *w,unsigned extra){
     gt_image im={w->events,GR_EVENTS,0,0,0};rc=gt_prepare(&im,&next,routes);if(rc)return rc;
     w->pattern=next;w->profile=p;w->harmony=h;w->image=im;w->bank=(uint8_t)bank;return GG_OK;
 }
+/* Manual note operations, using the same transactional staging bank and
+ * event validation as generation. Start-time changes reinsert the note in
+ * timestamp order. An overlap or capacity failure preserves all notes.
+ * Retain a known harmonic context for later explicit variation. */
+enum { GR_NOTE_INSERT,GR_NOTE_REPLACE,GR_NOTE_DELETE };
+static int gr_note_edit(gr_workspace *w,unsigned t,unsigned index,unsigned op,gg_note note,unsigned *selected){
+    if(!w||!w->valid||w->clock.running||t>=4||op>GR_NOTE_DELETE)return GG_INVALID;
+    const gg_buffer *old=&w->pattern.tracks[t];
+    if(op!=GR_NOTE_INSERT&&index>=old->count)return GG_INVALID;
+    if(op==GR_NOTE_INSERT&&old->count>=GR_NOTES)return GG_FULL;
+    unsigned bank=w->bank^1u,at=0;
+    gp_pattern p=w->pattern;
+    for(unsigned i=0;i<4;i++){
+        gg_buffer *dst=&p.tracks[i];const gg_buffer *src=&w->pattern.tracks[i];
+        *dst=(gg_buffer){w->banks[bank][i],GR_NOTES,0};
+        if(i!=t){memcpy(dst->notes,src->notes,src->count*sizeof(gg_note));dst->count=src->count;continue;}
+        for(unsigned j=0;j<src->count;j++){
+            if(op!=GR_NOTE_INSERT&&j==index)continue;
+            dst->notes[dst->count++]=src->notes[j];
+        }
+        if(op!=GR_NOTE_DELETE){
+            while(at<dst->count&&dst->notes[at].start<=note.start)at++;
+            for(unsigned j=(unsigned)dst->count;j>at;j--)dst->notes[j]=dst->notes[j-1];
+            dst->notes[at]=note;dst->count++;
+        }else at=index<dst->count?index:dst->count?(unsigned)dst->count-1u:0;
+    }
+    const gt_route routes[4]={{1,0,0},{2,0,0},{3,0,0},{10,0,0}};
+    gt_image im={w->events,GR_EVENTS,0,0,0};
+    int rc=gt_prepare(&im,&p,routes);if(rc)return rc;
+    w->pattern=p;w->image=im;w->bank=(uint8_t)bank;
+    if(selected)*selected=at;
+    return GG_OK;
+}
 #endif

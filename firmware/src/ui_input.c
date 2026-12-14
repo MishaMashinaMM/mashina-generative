@@ -2211,7 +2211,14 @@ static void ui_input(void)
     if(pressed&(1u<<panel.btn[B_ENV]))gui_open(GUI_PART);
     if(pressed&(1u<<panel.btn[B_LFO]))gui_open(GUI_ACTION);
     if(pressed&(1u<<panel.btn[B_GLO]))gui_open(GUI_MIX);
-    if(pressed&(1u<<panel.btn[B_SEQ]))gui_open(GUI_DB);
+    if(pressed&(1u<<panel.btn[B_ARP]))gui_open(GUI_NOTE);
+    if(pressed&(1u<<panel.btn[B_SEQ])){
+#if GR_NATIVE_SONG
+        if(held&(1u<<panel.btn[B_GLO]))gui_open(GUI_SONG);
+        else
+#endif
+        gui_open(GUI_DB);
+    }
     if(algo)gui_sub[gui_page]=(uint8_t)clamp((int32_t)gui_sub[gui_page]+algo,0,gui_pages[gui_page]-1);
     if(!gr_running&&!gr_request
 #if GR_NATIVE_SONG
@@ -2225,14 +2232,32 @@ static void ui_input(void)
 #endif
             if(select)grdb_move(select>0?1:-1);
 #endif
-        }else{
+        }
+#if GR_NATIVE_SONG
+        else if(gui_page==GUI_SONG){
+            if(select)gui_song_row=(uint16_t)clamp((int32_t)gui_row_clamp()+select,0,grdb_song.count?grdb_song.count-1:0);
+            for(unsigned k=0;k<4;k++)gui_turn(k,d[k]);
+            if(pressed&(1u<<panel.btn[B_REC])){
+                unsigned at=grdb_song.count?gui_row_clamp()+1u:0;
+                grdb_song_edit(0,at,0);if(!grdb_status)gui_song_row=(uint16_t)at;
+            }
+            if(!(held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))grdb_song_edit(1,gui_row_clamp(),0);
+        }
+#endif
+        else{
             if(select)song.sel=(uint8_t)clamp((int32_t)gui_track()+select,0,3);
 #if GR_NATIVE_SONG
             if(gui_page==GUI_SOUND&&preset)gui_sound_turn(gui_track(),0,1,preset);
 #endif
+            if(gui_page==GUI_NOTE){
+                unsigned t=gui_track(),n=gr_work.valid?gr_work.pattern.tracks[t].count:0;
+                if(preset)gui_note_index[t]=(uint16_t)clamp((int32_t)gui_note_clamp(t)+preset,0,n?n-1:0);
+                if(pressed&(1u<<panel.btn[B_REC]))gui_note_change(GR_NOTE_INSERT,0,0);
+                if(!(held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))gui_note_change(GR_NOTE_DELETE,0,0);
+            }
             for(unsigned k=0;k<4;k++)gui_turn(k,d[k]);
         }
-        if((pressed&(1u<<panel.btn[B_REC]))&&gui_page!=GUI_SOUND&&gui_page!=GUI_DB)gui_execute();
+        if((pressed&(1u<<panel.btn[B_REC]))&&gui_page!=GUI_SOUND&&gui_page!=GUI_DB&&gui_page!=GUI_NOTE&&gui_page!=GUI_SONG)gui_execute();
 #if FELUCCA_FLASH
         if(pressed&(1u<<panel.btn[B_HOME])){
             gui_page=GUI_DB;
@@ -2243,16 +2268,36 @@ static void ui_input(void)
             grdb_probe();
         }
         if(pressed&(1u<<panel.btn[B_SAVE])){
-            gui_page=GUI_DB;
 #if GR_NATIVE_SONG
-            if(held&(1u<<panel.btn[B_GLO]))grdb_save_new();
-            else
+            if(gui_page==GUI_SONG){
+                grdb_type=GB_SONG;grdb_save_new();
+            }else
 #endif
-            grdb_load_selected();
+            {
+                gui_page=GUI_DB;
+#if GR_NATIVE_SONG
+                if(held&(1u<<panel.btn[B_GLO]))grdb_save_new();
+                else
+#endif
+                {
+                    grdb_load_selected();
+#if GR_NATIVE_SONG
+                    if(!grdb_status&&grdb_type==GB_SONG){gui_page=GUI_SONG;gui_song_row=0;}
+#endif
+                }
+            }
         }
 #endif
     }
-    if(pressed&(1u<<panel.btn[B_PLAY])){gr_toggle();gui_page=GUI_PLAY;}
+    if(pressed&(1u<<panel.btn[B_PLAY])){
+#if GR_NATIVE_SONG
+        if(gui_page==GUI_SONG){
+            if(!gr_running&&!gr_request&&!gr_song_mode)grdb_prepare_draft();
+            if(gr_song_mode==1u||gr_running)gr_toggle();
+        }else
+#endif
+        {gr_toggle();gui_page=GUI_PLAY;}
+    }
     if((held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
 
 #else
