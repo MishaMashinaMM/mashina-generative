@@ -84,18 +84,25 @@ static int gj_encode(const gj_project *p,uint8_t *b,size_t cap,size_t *len){
     *len=n;return SS_OK;
 }
 static int gj_decode(gj_project *out,const uint8_t *b,size_t n){
-    gj_project p={0};size_t at=GJ_HEAD;
-    if(!out||!b||n<GJ_HEAD||n>GJ_MAX||b[0]!='G'||b[1]!='J'||b[2]!=1||b[3]||b[26]||b[27]||gj_name(p.name,b+4))return SS_BAD;
-    p.pattern=ss_u16(b+20);p.song=ss_u16(b+22);p.profile=ss_u16(b+24);
-    for(unsigned t=0;t<4;t++){
-        if(n-at<8||b[at+5])return SS_BAD;
-        gj_track *v=&p.track[t];size_t bytes=ss_u16(b+at+6);if(bytes>n-at-8)return SS_BAD;
-        v->channel=b[at];v->level=b[at+1];v->pan=b[at+2];v->mute=b[at+3];v->transpose=(int8_t)b[at+4];
-        if(gj_sound_decode(&v->sound,b+at+8,bytes)||!gj_track_valid(v))return SS_BAD;
-        at+=8+bytes;
+    char name[17];gj_track tmp;
+    if(!out||!b||n<GJ_HEAD||n>GJ_MAX||b[0]!='G'||b[1]!='J'||b[2]!=1||b[3]||b[26]||b[27]||gj_name(name,b+4))return SS_BAD;
+    /* First pass validates without touching the destination; the second
+     * decodes the already checked stable bytes. Keep stack below 1.5 KiB. */
+    for(unsigned pass=0;pass<2;pass++){
+        size_t at=GJ_HEAD;
+        for(unsigned t=0;t<4;t++){
+            if(n-at<8||b[at+5])return SS_BAD;
+            gj_track *v=pass?&out->track[t]:&tmp;
+            size_t bytes=ss_u16(b+at+6);if(bytes>n-at-8)return SS_BAD;
+            v->channel=b[at];v->level=b[at+1];v->pan=b[at+2];v->mute=b[at+3];v->transpose=(int8_t)b[at+4];
+            if(gj_sound_decode(&v->sound,b+at+8,bytes)||!gj_track_valid(v))return SS_BAD;
+            at+=8+bytes;
+        }
+        if(at!=n)return SS_BAD;
     }
-    if(at!=n)return SS_BAD;
-    *out=p;return SS_OK;
+    memcpy(out->name,name,sizeof name);
+    out->pattern=ss_u16(b+20);out->song=ss_u16(b+22);out->profile=ss_u16(b+24);
+    return SS_OK;
 }
 static int gj_refs(ss_store *s,const gj_project *p){
     so_rec r;int rc;
@@ -110,12 +117,17 @@ static int gj_save(ss_store *s,uint16_t id,const gj_project *p,uint8_t *buf,size
     return so_put(s,GB_PROJECT,id,buf,(uint32_t)n);
 }
 static int gj_load(ss_store *s,uint16_t id,gj_project *p,uint8_t *buf,size_t cap){
-    so_rec r;int rc;gj_project temp;
+    so_rec r;int rc;
     if(!gb_ready(s)||!p||!buf)return SS_BAD;
     if((rc=so_find(s,GB_PROJECT,id,&r)))return rc;
     if(r.len>cap||r.len>GJ_MAX)return SS_FULL;
-    if((rc=ss_read(s,r.off+SO_HEAD,buf,r.len))||(rc=gj_decode(&temp,buf,r.len))||(rc=gj_refs(s,&temp)))return rc;
-    *p=temp;return SS_OK;
+    if((rc=ss_read(s,r.off+SO_HEAD,buf,r.len)))return rc;
+    if(r.len<GJ_HEAD||buf[0]!='G'||buf[1]!='J'||buf[2]!=1)return SS_BAD;
+    const uint8_t types[3]={GB_PATTERN,GB_SONG,GB_PROFILE};
+    for(unsigned i=0;i<3;i++){uint16_t ref=ss_u16(buf+20+2u*i);so_rec q;
+        if(ref&&(rc=so_find(s,types[i],ref,&q)))return rc;
+    }
+    return gj_decode(p,buf,r.len);
 }
 static int gj_save_sound(ss_store *s,uint16_t id,const gj_sound *sound,uint8_t *buf,size_t cap){
     size_t n;int rc;if(!gb_ready(s)||!id)return SS_BAD;

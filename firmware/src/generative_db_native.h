@@ -7,6 +7,7 @@
 #include "../../generative/db_runtime.h"
 #if GR_NATIVE_SONG
 #include "../../generative/song_play.h"
+#include "generative_sound_native.h"
 #endif
 _Static_assert(FL_DATA_HI-FL_DATA_LO==SS_PHYS*SS_PAGE,"GDB candidate region geometry");
 static ss_store grdb_store;
@@ -16,13 +17,15 @@ static uint16_t grdb_selected,grdb_loaded;
 static int grdb_status=SS_MISSING;
 #if GR_NATIVE_SONG
 static uint8_t grdb_type=GB_PATTERN;
+static gj_project grdb_project;
+static uint16_t grdb_profile_id,grdb_song_id;
 static gs_player grdb_player;
 static gb_song grdb_song;
 static gb_row grdb_rows[GB_ROWS];
 static gt_event grdb_next_events[GR_EVENTS] __attribute__((section(".pool")));
 static gp_pattern grdb_scratch;
 static void grdb_restore_pattern(void){
-    const gt_route route[4]={{1,0,0},{2,0,0},{3,0,0},{10,0,0}};
+    gt_route route[4];gr_routes(route);
     if(gr_work.valid&&gt_prepare(&gr_work.image,&gr_work.pattern,route)!=GG_OK)gr_work.valid=0;
     RING_PUBLISH();gr_song_mode=0;
 }
@@ -34,7 +37,7 @@ static int gr_song_advance(unsigned n){
 }
 static void gr_song_end(void){gs_stop(&grdb_player,gr_sink,0);}
 static void grdb_prepare_song(void){
-    const gt_route route[4]={{1,0,0},{2,0,0},{3,0,0},{10,0,0}};
+    gt_route route[4];gr_routes(route);
     unsigned drums=0;
     grdb_status=gb_load_song(&grdb_store,grdb_selected,&grdb_song,grdb_rows,GB_ROWS,grdb_wire,sizeof grdb_wire);
     if(grdb_status)return;
@@ -46,7 +49,7 @@ static void grdb_prepare_song(void){
     grdb_player.image[1]=(gt_image){grdb_next_events,GR_EVENTS,0,0,0};
     grdb_status=gs_prepare(&grdb_player,&grdb_store,&grdb_song,route,drums,&grdb_scratch,grdb_wire,sizeof grdb_wire);
     if(grdb_status){grdb_restore_pattern();return;}
-    RING_PUBLISH();gr_song_mode=1u;
+    grdb_song_id=grdb_selected;RING_PUBLISH();gr_song_mode=1u;
 }
 /* Foreground prefetch owns only the inactive image while next_ready=0.
  * IRQ-off windows cover only snapshots/publication, never storage reads
@@ -74,7 +77,7 @@ static void grdb_switch_type(void){
     if(gr_running||gr_request)return;
     if(gr_song_mode==1u){gr_song_mode=3u;grdb_service();}
     if(gr_song_mode)return;
-    grdb_type=grdb_type==GB_PATTERN?GB_SONG:GB_PATTERN;
+    grdb_type=grdb_type==GB_PROJECT?GB_PATTERN:(uint8_t)(grdb_type+1u);
     grdb_selected=0;
     if(grdb_store.ready)grdb_status=gbr_browse_type(&grdb_store,grdb_type,0,1,&grdb_selected);
 }
@@ -148,18 +151,40 @@ static void grdb_init_blank(void){
     }
 }
 static void grdb_save_new(void){
-    if(gr_running||gr_request||gr_song_mode||grdb_type!=GB_PATTERN||
-       !grdb_store.ready||!gr_work.valid||grdb_status!=SS_OK)return;
+    if(gr_running||gr_request||gr_song_mode||!grdb_store.ready||grdb_status!=SS_OK)return;
     uint16_t id=0;
+    if(grdb_type==GB_SONG)return; /* arrangement editor later */
+    if(grdb_type==GB_PATTERN&&!gr_work.valid)return;
+    if(grdb_type==GB_SOUND||grdb_type==GB_PROJECT){
+        uint32_t irq=irq_save();
+        if(grdb_type==GB_SOUND)grdb_status=gns_capture(song.sel%4u,&grdb_project.track[0].sound);
+        else{
+            memset(&grdb_project,0,sizeof grdb_project);
+            memcpy(grdb_project.name,"Project",8);
+            grdb_project.pattern=grdb_loaded;grdb_project.profile=grdb_profile_id;grdb_project.song=grdb_song_id;
+            for(unsigned t=0;t<4&&!grdb_status;t++)grdb_status=gns_capture_track(t,&grdb_project.track[t]);
+        }
+        irq_restore(irq);if(grdb_status)return;
+    }
     /* Exclusive foreground transaction. Silence input before the first
      * erase/program, then leave audio owner in charge of voice state. */
     uint32_t f=irq_save();
     grdb_write_busy=1;RING_PUBLISH();
     gr_silence();audio_silence();
     irq_restore(f);
-    grdb_status=gbr_save_new(&grdb_store,&gr_work,grdb_wire,sizeof grdb_wire,&id);
+    if(grdb_type==GB_PATTERN)grdb_status=gbr_save_new(&grdb_store,&gr_work,grdb_wire,sizeof grdb_wire,&id);
+    else{
+        grdb_status=gbr_next_id(&grdb_store,grdb_type,&id);
+        if(!grdb_status){
+            if(grdb_type==GB_PROFILE)grdb_status=gb_save_profile(&grdb_store,id,&gr_edit);
+            else if(grdb_type==GB_SOUND)grdb_status=gj_save_sound(&grdb_store,id,&grdb_project.track[0].sound,grdb_wire,sizeof grdb_wire);
+            else if(grdb_type==GB_PROJECT)grdb_status=gj_save(&grdb_store,id,&grdb_project,grdb_wire,sizeof grdb_wire);
+        }
+    }
     if(!grdb_status){
-        grdb_selected=grdb_loaded=id;
+        grdb_selected=id;
+        if(grdb_type==GB_PATTERN)grdb_loaded=id;
+        if(grdb_type==GB_PROFILE)grdb_profile_id=id;
         grdb_status=gb_measure(&grdb_store,&grdb_stats);
     }
     /* Failed COW I/O invalidates the handle. HOME must re-open before retry. */
@@ -204,11 +229,60 @@ static void grdb_move(int direction){
 #endif
     if(!grdb_status)grdb_selected=selected;
 }
+#if GR_NATIVE_SONG
+/* Stage everything before the short silent commit. The current pattern's
+ * note bank survives validation failures. Song ID is remembered for later
+ * explicit song selection; no playback begins during a project load. */
+static void grdb_load_project(void){
+    gf_profile profile=gr_defaults();gp_pattern next={0};gt_route route[4];
+    unsigned bank=gr_work.bank^1u;
+    grdb_status=gj_load(&grdb_store,grdb_selected,&grdb_project,grdb_wire,sizeof grdb_wire);
+    if(grdb_status)return;
+    for(unsigned t=0;t<4;t++){
+        const gj_track *v=&grdb_project.track[t];
+        if(!gns_valid(&v->sound)){grdb_status=SS_BAD;return;}
+        route[t]=(gt_route){v->channel,v->mute,v->sound.engine==GJ_DRUM?0:v->transpose};
+        next.tracks[t]=(gg_buffer){gr_work.banks[bank][t],GR_NOTES,0};
+    }
+    if(grdb_project.profile&&(grdb_status=gb_load_profile(&grdb_store,grdb_project.profile,&profile)))return;
+    if(grdb_project.pattern&&(grdb_status=gb_load_pattern(&grdb_store,grdb_project.pattern,&next,grdb_wire,sizeof grdb_wire)))return;
+    /* Prepare into unused song event image before the commit. */
+    gt_image im={grdb_next_events,GR_EVENTS,0,0,0};
+    if(grdb_project.pattern&&gt_prepare(&im,&next,route)!=GG_OK){grdb_status=SS_BAD;return;}
+    uint32_t f=irq_save();
+    for(unsigned t=0;t<4;t++)if(!gns_quiet(t)){irq_restore(f);grdb_status=SS_BUSY;return;}
+    gr_silence();
+    for(unsigned t=0;t<4;t++)gns_apply_track(t,&grdb_project.track[t]);
+    gr_work.valid=!!grdb_project.pattern;gr_work.has_profile=0;
+    if(gr_work.valid){
+        memcpy(gr_work.events,im.events,im.count*sizeof(gt_event));
+        im.events=gr_work.events;gr_work.image=im;gr_work.pattern=next;gr_work.bank=(uint8_t)bank;
+    }
+    gr_edit=profile;grdb_loaded=grdb_project.pattern;grdb_profile_id=grdb_project.profile;grdb_song_id=grdb_project.song;
+    gr_error=0;RING_PUBLISH();irq_restore(f);
+}
+#endif
 static void grdb_load_selected(void){
     if(gr_running||gr_request||!grdb_selected||!grdb_store.ready)return;
 #if GR_NATIVE_SONG
     if(gr_song_mode)return;
     if(grdb_type==GB_SONG){grdb_prepare_song();return;}
+    if(grdb_type==GB_PROFILE){
+        grdb_status=gb_load_profile(&grdb_store,grdb_selected,&gr_edit);
+        if(!grdb_status)grdb_profile_id=grdb_selected;
+        return;
+    }
+    if(grdb_type==GB_SOUND){
+        gj_sound *v=&grdb_project.track[0].sound;unsigned t=song.sel%4u;
+        grdb_status=gj_load_sound(&grdb_store,grdb_selected,v,grdb_wire,sizeof grdb_wire);
+        if(grdb_status)return;
+        if(!gns_valid(v)){grdb_status=SS_BAD;return;}
+        uint32_t f=irq_save();
+        if(gns_quiet(t)){gr_silence();gns_apply(t,v);RING_PUBLISH();}
+        else grdb_status=SS_BUSY;
+        irq_restore(f);return;
+    }
+    if(grdb_type==GB_PROJECT){grdb_load_project();return;}
 #endif
     grdb_status=gbr_load(&grdb_store,grdb_selected,&gr_work,grdb_wire,sizeof grdb_wire);
     if(!grdb_status){grdb_loaded=grdb_selected;gr_error=0;}

@@ -11,6 +11,9 @@ static gf_profile gr_edit;
 static volatile uint8_t gr_request,gr_running;
 static uint8_t gr_initialized;
 static int gr_error;
+static void gr_routes(gt_route route[4]){
+    for(unsigned t=0;t<4;t++)route[t]=(gt_route){(uint8_t)midi_rx_channel(t),(uint8_t)!!trk[t].p[P_MUTE],trk[t].eng_req==ENGI_DRUMAC?0:midi_transpose[t]};
+}
 #if defined(MASHINA_GENERATIVE_TARGET) && MASHINA_GENERATIVE_TARGET && defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && FELUCCA_FLASH
 #define GR_NATIVE_SONG 1
 #else
@@ -99,7 +102,7 @@ static int gr_edit_generate(void){
     return gr_error;
 }
 static void gr_init_edit(void){
-    if(!gr_initialized){gr_initialized=1;gr_edit=gr_defaults();gr_edit_generate();}
+    if(!gr_initialized){gr_initialized=1;midi_rx[3]=10;gr_edit=gr_defaults();gr_edit_generate();}
 }
 static void gr_toggle(void){
     if(gr_request)return;
@@ -107,5 +110,10 @@ static void gr_toggle(void){
     #if GR_NATIVE_SONG
     if(gr_song_mode){gr_request=gr_running?2u:gr_song_mode==1u?3u:0u;return;}
     #endif
-    gr_request=gr_running?2u:gr_work.valid?1u:0u;
+    if(!gr_running&&gr_work.valid){
+        gt_route route[4];gr_routes(route);
+        gr_error=gt_prepare(&gr_work.image,&gr_work.pattern,route);
+        if(gr_error)return;
+    }
+    RING_PUBLISH();gr_request=gr_running?2u:gr_work.valid?1u:0u;
 }

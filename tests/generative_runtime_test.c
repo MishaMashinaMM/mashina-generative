@@ -3,6 +3,7 @@
 #include "hostsim.c"
 #undef main
 #include <assert.h>
+#include "../firmware/src/generative_sound_native.h"
 static uint64_t energy;
 static void step(void){
     int32_t o[2*CTL];mix_block(o,CTL);
@@ -16,6 +17,17 @@ int main(void){
         trk[t].p[P_MUTE]=0;trk[t].p[P_VOICE]=V_POLY;trk[t].p[P_AMODE]=0;
         trk[t].p[P_DIST]=trk[t].p[P_CHOR]=trk[t].p[P_DLY]=trk[t].p[P_REV]=0;
     }
+    static gj_track snapshots[4];
+    for(unsigned t=0;t<4;t++)assert(!gns_capture_track(t,&snapshots[t]));
+    snapshots[1].channel=9;snapshots[1].pan=80;snapshots[1].transpose=12;
+    for(unsigned t=0;t<4;t++){
+        assert(gns_quiet(t)&&gns_valid(&snapshots[t].sound));
+        gns_apply_track(t,&snapshots[t]);
+    }
+    assert(midi_rx[1]==9&&trk[1].p[P_PAN]==16&&midi_transpose[1]==12);
+    assert(!memcmp(snapshots[1].sound.fm,fm6_patch[1],FP_SIZE));
+    assert(gh_ready[3]&&gd_valid(&gh_kit[3]));
+    snapshots[0].sound.param[P_ATK]=255;assert(!gns_valid(&snapshots[0].sound));
     gr_init_edit();assert(gr_work.valid&&!gr_error);
     unsigned count=gr_work.image.count;assert(count>0);
     gr_toggle();step();assert(gr_running);

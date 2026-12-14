@@ -2620,7 +2620,7 @@ static void ui_draw(void)
             fmt_int(b,grdb_selected);draw_text_line(0,145,240,&AF_M,b,T_THEME,T_BG,1);
         }else draw_text_line(0,145,240,&AF_M,grdb_status==-30?"NONBLANK: REFUSED":grdb_status==-1?"DB I/O ERROR":"HOME: SCAN DB",T_THEME,T_BG,1);
 #if GR_NATIVE_SONG
-        draw_text_line(0,185,240,&AF_M,gr_song_mode==1u?"SONG READY":gr_song_mode==2u?"SONG PLAYING":grdb_status==-30?"BACKUP / INSTALL FIRST":grdb_status==-2||grdb_status==-4?"GLO+HOME: BLANK INIT":grdb_type==2u?"SONGS / SAVE: LOAD":"GLO+SAVE: NEW",T_THEME,T_BG,1);
+        draw_text_line(0,185,240,&AF_M,gr_song_mode==1u?"SONG READY":gr_song_mode==2u?"SONG PLAYING":grdb_status==-30?"BACKUP / INSTALL FIRST":grdb_status==-2||grdb_status==-4?"GLO+HOME: BLANK INIT":grdb_status==-5?"STOP NOTES / RETRY":grdb_type==2u?"SONGS / SAVE: LOAD":grdb_type==3u?"PROFILES / GLO+SAVE":grdb_type==4u?"SOUNDS / GLO+SAVE":grdb_type==5u?"PROJECTS / GLO+SAVE":"PATTERNS / GLO+SAVE",T_THEME,T_BG,1);
 #else
         draw_text_line(0,185,240,&AF_M,grdb_loaded?"STORED PATTERN":"SAVE: LOAD ONLY",T_THEME,T_BG,1);
 #endif

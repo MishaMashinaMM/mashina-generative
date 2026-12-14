@@ -44,24 +44,30 @@ static int gbr_load(ss_store *s,uint16_t id,gr_workspace *w,uint8_t *wire,size_t
 }
 /* Save as a fresh object. Never overwrite a referenced or existing pattern
  * from an ambiguous panel gesture. No auto-format or ID reuse on failure. */
-static int gbr_save_new(ss_store *s,const gr_workspace *w,uint8_t *wire,size_t cap,uint16_t *out){
+static int gbr_next_id(ss_store *s,uint8_t type,uint16_t *out){
     uint32_t off=0;uint16_t highest=0,id;so_rec r;int rc;
-    if(!gb_ready(s)||!w||!w->valid||!out)return SS_BAD;
-    if(w->clock.running)return SS_BUSY;
+    if(!gb_ready(s)||!type||type>SO_TYPE_MAX||!out)return SS_BAD;
     while(off<SS_BYTES){
         if((rc=so_next(s,off,&r)))return rc;
-        if(r.type==GB_PATTERN&&r.id>highest)highest=r.id;
+        if(r.type==type&&r.id>highest)highest=r.id;
         off+=r.span;
     }
     if(highest<65535u)id=highest+1u;
     else{
         for(id=1;id;id++){
-            rc=so_find(s,GB_PATTERN,id,&r);
+            rc=so_find(s,type,id,&r);
             if(rc==SS_MISSING)break;
             if(rc)return rc;
         }
         if(!id)return SS_FULL;
     }
+    *out=id;return SS_OK;
+}
+static int gbr_save_new(ss_store *s,const gr_workspace *w,uint8_t *wire,size_t cap,uint16_t *out){
+    uint16_t id;int rc;
+    if(!w||!w->valid||!out)return SS_BAD;
+    if(w->clock.running)return SS_BUSY;
+    if((rc=gbr_next_id(s,GB_PATTERN,&id)))return rc;
     rc=gb_save_pattern(s,id,&w->pattern,wire,cap);
     if(!rc)*out=id;
     return rc;
