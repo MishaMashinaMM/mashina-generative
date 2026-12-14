@@ -2593,6 +2593,9 @@ static void lz_frame_end(void)
     ui.force = 0;
 }
 static void ui_draw_page(uint32_t counting);
+#if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+#include "generative_view_draw.h"
+#endif
 static void ui_draw(void)
 {
 #if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT
@@ -2626,7 +2629,7 @@ static void ui_draw(void)
     if(change){
         lcd_fill(0,0,240,240,T_BG);
         old_page=gui_page;old_sub=(uint8_t)pg;old_track=(uint8_t)t;
-        char title[32];const char *name=gui_page_name[gui_page];unsigned n=0;
+        char title[32];const char *name=gui_page==GUI_NOTE?gui_note_titles[pg]:gui_page_name[gui_page];unsigned n=0;
         while(name[n]&&n<22){title[n]=name[n];n++;}
         unsigned sub=pg+1u,total=gui_pages[gui_page];
         title[n++]=' ';if(sub>=10)title[n++]=(char)('0'+sub/10);title[n++]=(char)('0'+sub%10);
@@ -2644,6 +2647,10 @@ static void ui_draw(void)
         draw_load(200);draw_battery(222);cv_blit(0,0);lcd_sync();
         old_batt=(uint8_t)bat;old_load=(uint8_t)load;old_run=gr_running;old_dirty=(uint8_t)dirty;
     }
+    if(gui_page==GUI_NOTE&&pg!=3){gui_draw_visual(t,pg,controls_change);old_error=999;old_cursor=65535u;return;}
+#if GR_NATIVE_SONG
+    if(gui_page==GUI_DB&&grdb_type==GB_PATTERN){gui_draw_pattern_list(controls_change);old_error=999;old_cursor=65535u;return;}
+#endif
     for(unsigned k=0;k<4;k++){
         gui_field v=gui_get(k);
         if(!controls_change&&v.label==old[k].label&&v.name==old[k].name&&v.value==old[k].value&&v.min==old[k].min&&v.max==old[k].max)continue;

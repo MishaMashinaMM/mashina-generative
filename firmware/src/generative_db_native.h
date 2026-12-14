@@ -24,6 +24,35 @@ static gb_row grdb_rows[GB_ROWS];
 static uint8_t grdb_song_dirty;
 static gt_event grdb_next_events[GR_EVENTS] __attribute__((section(".pool")));
 static gp_pattern grdb_scratch;
+static gbr_preview grdb_preview;
+static uint32_t grdb_list_gen;
+static uint16_t grdb_list_id;
+static uint8_t grdb_list_valid,grdb_list_ready;
+static int grdb_pattern_list_refresh(void){
+    if(gr_running||gr_request||gr_song_mode)return 0;
+    unsigned ready=gb_ready(&grdb_store);
+    if(grdb_list_valid&&grdb_list_ready==ready&&grdb_list_id==grdb_selected&&
+       (!ready||grdb_list_gen==grdb_store.cur.gen))return 0;
+    grdb_list_valid=1;grdb_list_ready=(uint8_t)ready;grdb_list_gen=grdb_store.cur.gen;
+    memset(&gui_pattern_list,0,sizeof gui_pattern_list);
+    if(ready){
+        int rc=gbr_pattern_list(&grdb_store,grdb_selected,&gui_pattern_list);
+        if(rc){memset(&gui_pattern_list,0,sizeof gui_pattern_list);grdb_status=rc;}
+        else grdb_selected=gui_pattern_list.selected;
+    }
+    grdb_list_id=grdb_selected;
+    return 1;
+}
+static void grdb_preview_toggle(void){
+    if(gr_running||gr_request){gr_toggle();return;}
+    if(gr_song_mode||!grdb_selected||!gb_ready(&grdb_store))return;
+    grdb_status=gbr_preview_begin(&grdb_store,grdb_selected,&gr_work,&grdb_preview,
+                                  grdb_next_events,GR_EVENTS,grdb_wire,sizeof grdb_wire);
+    if(grdb_status)return;
+    grdb_preview_active=1;gr_toggle();
+    if(!gr_request){gbr_preview_end(&gr_work,&grdb_preview);grdb_preview_active=0;}
+    gui_refresh=1;
+}
 static void grdb_restore_pattern(void){
     gt_route route[4];gr_routes(route);
     if(gr_work.valid&&gt_prepare(&gr_work.image,&gr_work.pattern,route)!=GG_OK)gr_work.valid=0;
@@ -83,6 +112,9 @@ static void grdb_load_song_draft(void){
  * IRQ-off windows cover only snapshots/publication, never storage reads
  * or sorting. ISR underrun/stop may occur while reading; discard then. */
 static void grdb_service(void){
+    if(grdb_preview_active&&!gr_running&&!gr_request){
+        gbr_preview_end(&gr_work,&grdb_preview);grdb_preview_active=0;gui_refresh=1;
+    }
     if(gr_song_mode==3u&&!gr_running&&!gr_request){grdb_restore_pattern();return;}
     uint32_t f=irq_save();
     if(gr_song_mode!=2u||!gr_running||gr_request||!grdb_player.running||
@@ -105,7 +137,7 @@ static void grdb_switch_type(void){
     if(gr_running||gr_request)return;
     if(gr_song_mode==1u){gr_song_mode=3u;grdb_service();}
     if(gr_song_mode)return;
-    grdb_type=grdb_type==GB_PROJECT?GB_PATTERN:(uint8_t)(grdb_type+1u);
+    grdb_type=grdb_type==GB_PROJECT?GB_PATTERN:(uint8_t)(grdb_type+1u);grdb_list_valid=0;gui_refresh=1;
     grdb_selected=0;
     if(grdb_store.ready)grdb_status=gbr_browse_type(&grdb_store,grdb_type,0,1,&grdb_selected);
 }
@@ -238,6 +270,9 @@ static void grdb_probe(void){
     if(gr_song_mode)return;
 #endif
     grdb_selected=0;grdb_store.ready=0;
+#if GR_NATIVE_SONG
+    grdb_list_valid=0;
+#endif
     memset(&grdb_stats,0,sizeof grdb_stats);
     lcd_sync();
     uint32_t f=irq_save(),id=FL_FAR(fl_jedec_ram)();
@@ -326,5 +361,5 @@ static void grdb_load_selected(void){
     if(grdb_type==GB_PROJECT){grdb_load_project();return;}
 #endif
     grdb_status=gbr_load(&grdb_store,grdb_selected,&gr_work,grdb_wire,sizeof grdb_wire);
-    if(!grdb_status){grdb_loaded=grdb_selected;gr_error=0;}
+    if(!grdb_status){grdb_loaded=grdb_selected;gr_error=0;memset(gui_note_index,0,sizeof gui_note_index);gui_name_cursor=0;gui_refresh=1;}
 }
