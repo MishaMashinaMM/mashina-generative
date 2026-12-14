@@ -29,7 +29,7 @@ static int gf_encode(const gf_profile *p,uint8_t *out,size_t cap){
     if(cap<GF_BYTES)return GG_FULL;
     g=&p->global;memset(out,0,GF_BYTES);
     out[0]='G';out[1]='F';out[2]=1;out[3]=GG_VERSION;
-    memcpy(out+4,p->name,strlen(p->name));gf_w32(out+20,g->seed);
+    memcpy(out+4,p->name,gp_strlen(p->name));gf_w32(out+20,g->seed);
     out[24]=g->root;out[25]=g->scale;out[26]=g->bars;out[27]=g->beats;out[28]=g->unit;
     out[29]=g->harmony;out[30]=g->changes;out[31]=g->tension;out[32]=g->experiment;out[33]=g->swing;
     gp_w16(out+34,p->bpm);out[36]=p->locks;

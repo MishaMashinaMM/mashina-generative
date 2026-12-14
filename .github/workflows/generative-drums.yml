@@ -57,3 +57,8 @@ jobs:
           dsp=build/upstream-x0x/firmware/src/dsp
           cc -std=c99 -O2 -ffp-contract=off -I"$dsp" -Ibuild/compact-gen -Ifirmware/src/classic tests/classic_hit_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/compact-classic-test
           build/compact-classic-test
+      - name: Validate generated playback in actual events_block path
+        run: |
+          dsp=build/upstream-x0x/firmware/src/dsp
+          cc -O1 -w -ffp-contract=off -DFELUCCA_NO_SEQUENCER=1 -DMASHINA_SYNTH_ONLY=0 -DMASHINA_HOST_TEST=1 -DMASHINA_GENERATIVE_PLATFORM=1 -DMASHINA_GENERATIVE_HYBRID=1 -DMASHINA_GENERATIVE_RUNTIME=1 -Ibuild/gen -Ifirmware/src -I"$dsp" -Ibuild/classic-gen -Ifirmware/src/classic tests/generative_runtime_test.c firmware/src/classic/classic808_hit.c firmware/src/classic/classic909_hit.c -lm -o build/generative-runtime
+          build/generative-runtime

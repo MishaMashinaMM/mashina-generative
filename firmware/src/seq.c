@@ -2338,6 +2338,9 @@ static int32_t click_beat_now(void)
     return clk_pos == CLK_START ? 0 : (int32_t)(clk_step >> 2);
 }
 
+#if defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+#include "generative_runtime.h"
+#endif
 /* everything that happens between two rendered blocks */
 static void events_block(uint32_t n)
 {
@@ -2383,6 +2386,9 @@ static void events_block(uint32_t n)
 #endif
     midi_route_update();                         /* receive setup only; no flash or UI work */
     if (panic_all_req) {
+#if defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+        gr_abort();
+#endif
         panic_all_req = 0;
         mo_flush_of((1u << NTRK) - 1u);
         for (i = 0; i < NTRK; i++)
@@ -2394,6 +2400,9 @@ static void events_block(uint32_t n)
         panic_req = 0;
     }
     if (mb_start_phase) {
+#if defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+        gr_abort();
+#endif
         /* The panic above clears ownership, sustain, ARP and sounding voices.
          * Do not replay MIDI or local keys pressed during the startup modal. */
         mi_r = mi_w;
@@ -2465,6 +2474,9 @@ static void events_block(uint32_t n)
         t->armp = t->p[P_AMODE];
         t->aholdp = t->p[P_AHOLD];
     }
+#if defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+    if(gr_audio_block(n,pr!=0u))return;
+#endif
     keyboard_block();
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */
         uint32_t at = mi_r % MQ, pkt = midi_in_q[at], status = (pkt >> 8) & 0xFFu;

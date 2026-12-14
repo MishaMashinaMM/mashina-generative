@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * First native transport bridge, compiled only in non-installable audits.
+ * Core 0 foreground owns stopped composition edits. Core 0 audio ISR owns
+ * start/stop/tick and note dispatch. Publication is a single-byte mailbox.
+ * No live MIDI/key ownership coexistence in this prototype: queued input is
+ * discarded during generated playback; panic and sound changes stop it.
+ */
+#include "../../generative/runtime.h"
+static gr_workspace gr_work;
+static gf_profile gr_edit;
+static volatile uint8_t gr_request,gr_running;
+static uint8_t gr_initialized;
+static int gr_error;
+static void gr_sink(void *unused,unsigned t,unsigned pitch,unsigned velocity){
+    (void)unused;
+    if(velocity)trk_note_on_raw(&trk[t],pitch,velocity);
+    else trk_note_off_raw(&trk[t],pitch);
+}
+static void gr_discard_input(void){
+    mi_r=mi_w; midi_in_overflow=0;
+    kb_prev=fm1_in.notes;
+    memset(kb_note,KB_SILENT,sizeof kb_note);
+    memset(kb_on,0,sizeof kb_on);memset(kb_sn,0,sizeof kb_sn);
+}
+static void gr_silence(void){
+    mo_flush_of((1u<<NTRK)-1u);
+    for(unsigned t=0;t<NTRK;t++)midi_silence_track(t);
+    gr_discard_input();
+}
+static void gr_abort(void){
+    if(gr_running){gt_stop(&gr_work.clock,gr_sink,0);gr_silence();}
+    gr_request=0;RING_PUBLISH();gr_running=0;
+}
+static int gr_audio_block(unsigned n,int abort){
+    if(abort){gr_abort();return 0;}
+    if(gr_request==2u){
+        gr_abort();return 1;
+    }
+    if(gr_request==1u){
+        gr_request=0;
+        if(!gr_work.valid||gr_running)return 0;
+        gr_silence();
+        if(gt_start(&gr_work.clock,&gr_work.image,FS,0,gr_sink,0)==GG_OK)gr_running=1;
+        return 1; /* tick zero for this first rendered block */
+    }
+    if(!gr_running)return 0;
+    gr_discard_input();
+    if(gt_advance(&gr_work.clock,n,gr_sink,0)!=GG_OK||!gr_work.clock.running)gr_abort();
+    return 1;
+}
+/* Stopped foreground path. An ISR never starts until the request is
+ * published after gr_generate returns. The audit UI is the sole producer. */
+static int gr_edit_generate(void){
+    if(gr_running||gr_request)return GG_INVALID;
+    gr_error=gr_generate(&gr_work,&gr_edit,15u);
+    return gr_error;
+}
+static void gr_init_edit(void){
+    if(!gr_initialized){gr_initialized=1;gr_edit=gr_defaults();gr_edit_generate();}
+}
+static void gr_toggle(void){
+    if(gr_request)return;
+    RING_PUBLISH();
+    gr_request=gr_running?2u:gr_work.valid?1u:0u;
+}

@@ -2194,7 +2194,22 @@ static void ui_input(void)
     fm6_poll();
     rp_apply();
     midi_pc_poll();
+#if defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+    gr_init_edit();
+    uint32_t pressed=fm1_input_edges(0);
+    int32_t k1=panel_enc(EN_K1),k2=panel_enc(EN_K2),k3=panel_enc(EN_K3),k4=panel_enc(EN_K4);
+    if(!gr_running&&!gr_request){
+        gr_edit.global.seed+=(uint32_t)k1;
+        gr_edit.bpm=(uint16_t)clamp((int32_t)gr_edit.bpm+k2,20,300);
+        for(unsigned t=0;t<4;t++)gr_edit.part[t].density=(uint8_t)clamp((int32_t)gr_edit.part[t].density+k3,0,100);
+        gr_edit.global.harmony=(uint8_t)clamp((int32_t)gr_edit.global.harmony+k4,0,100);
+        if(pressed&(1u<<panel.btn[B_REC]))gr_edit_generate();
+    }
+    if(pressed&(1u<<panel.btn[B_PLAY]))gr_toggle();
+    if((fm1_in.buttons&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))panic_all_req=1;
+#else
     (void)fm1_input_edges(0);
+#endif
     (void)fm1_input_note_edges();
 #else
     random_reset_poll();

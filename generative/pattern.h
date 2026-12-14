@@ -7,7 +7,10 @@
 #ifndef GENERATIVE_PATTERN_H
 #define GENERATIVE_PATTERN_H
 #include "compose.h"
+#if !defined(MASHINA_GENERATIVE_TARGET) || !MASHINA_GENERATIVE_TARGET
 #include <string.h>
+#endif
+static size_t gp_strlen(const char *s){size_t n=0;while(s[n])n++;return n;}
 #define GP_HEADER 36u
 #define GP_NAME 16u
 typedef struct {
@@ -70,7 +73,7 @@ static int gp_encode(const gp_pattern *p,uint8_t *out,size_t cap,size_t *len){
     if(cap<n)return GG_FULL;
     memset(out,0,GP_HEADER);
     out[0]='G';out[1]='P';out[2]=1;out[3]=p->bars;out[4]=p->beats;out[5]=p->unit;
-    gp_w16(out+6,p->bpm);memcpy(out+8,p->name,strlen(p->name));out[32]=(uint8_t)modes;
+    gp_w16(out+6,p->bpm);memcpy(out+8,p->name,gp_strlen(p->name));out[32]=(uint8_t)modes;
     at=GP_HEADER;
     for(t=0;t<GG_TRACKS;t++){
         const gg_buffer *b=&p->tracks[t];size_t i;unsigned prev=0;

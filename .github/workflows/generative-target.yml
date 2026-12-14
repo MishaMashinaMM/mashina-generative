@@ -3,7 +3,7 @@ name: GENERATIVE target compile audit (no installer)
 on:
   push:
     branches: [main]
-    paths: ['firmware/**','generative/drum.h','tools/build.py','tools/gen_compact_cymbals.py','.github/workflows/generative-target.yml']
+    paths: ['firmware/**','generative/**','tools/build.py','tools/gen_compact_cymbals.py','.github/workflows/generative-target.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -58,6 +58,7 @@ jobs:
           MASHINA_GENERATIVE_HYBRID: '1'
           MASHINA_GENERATIVE_TARGET: '1'
           MASHINA_GENERATIVE_LEAN_AUDIT: ${{ matrix.lean }}
+          MASHINA_GENERATIVE_RUNTIME: ${{ matrix.lean }}
           MASHINA_GENERATIVE_SIZE_DIAGNOSTIC: '1'
           MASHINA_BLE_EXPERIMENT: '1'
           FELUCCA_LIB96: ${{ matrix.legacy }}

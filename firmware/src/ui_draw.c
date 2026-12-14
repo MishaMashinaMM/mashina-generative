@@ -2596,9 +2596,22 @@ static void ui_draw(void)
     if(!shown){
         shown=1;
         lcd_fill(0,0,240,240,T_BG);
-        draw_text_line(0,96,240,&AF_M,"GENERATIVE SIZE PROBE",T_THEME,T_BG,1);
-        draw_text_line(0,130,240,&AF_M,"NOT INSTALLABLE",T_THEME,T_BG,1);
+        draw_text_line(0,20,240,&AF_M,"GENERATIVE SIZE PROBE",T_THEME,T_BG,1);
+        draw_text_line(0,210,240,&AF_M,"NOT INSTALLABLE",T_THEME,T_BG,1);
     }
+#if defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+    /* Only the audit status screen. No final navigation/layout commitment. */
+    static uint32_t sig=~0u;
+    uint32_t s=gr_edit.global.seed^(gr_edit.bpm<<8)^(gr_edit.part[0].density<<20)^
+        (gr_edit.global.harmony<<24)^((uint32_t)gr_running<<31)^((uint32_t)gr_error*7919u);
+    if(s!=sig){
+        char b[24];sig=s;
+        draw_text_line(0,55,240,&AF_M,gr_running?"PLAYING":gr_error?"GENERATION FAILED":"STOPPED",T_THEME,T_BG,1);
+        fmt_int(b,(int32_t)(gr_edit.global.seed&0x7fffffffu));draw_text_line(0,85,240,&AF_M,b,T_THEME,T_BG,1);
+        fmt_int(b,gr_edit.bpm);draw_text_line(0,115,240,&AF_M,b,T_THEME,T_BG,1);
+        draw_text_line(0,160,240,&AF_M,"REC: GEN / PLAY: LOOP",T_THEME,T_BG,1);
+    }
+#endif
 #else
     static uint8_t counting, panic_drawn;
     style_apply();
