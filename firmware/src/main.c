@@ -484,8 +484,10 @@ static void fm1_main(void)
         felucca_dbg.stage = 2;
         ui_leds();
 #else
-        /* Size-only probe: no inherited autosave, song staging or UI LEDs.
-         * Audio, MIDI, USB, BLE, watchdog and clock paths still run. */
+        /* Dedicated GENERATIVE LED state, not legacy navigation. */
+#if MASHINA_GENERATIVE_RUNTIME
+        gui_leds();
+#endif
 #endif
         ui_draw();
         felucca_dbg.stage = 9;

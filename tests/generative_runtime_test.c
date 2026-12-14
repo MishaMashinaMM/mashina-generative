@@ -31,6 +31,25 @@ int main(void){
     assert(!gns_pad_edit(3,GD_KICK,9,100)&&gh_kit[3].pad[GD_KICK].pan==100);
     assert(gns_pad_edit(3,GD_KICK,6,100)==SS_BAD);
     assert(kb_map(&trk[3],0)==36&&kb_map(&trk[3],15)==75&&kb_map(&trk[3],16)==KB_SILENT);
+    /* Switching while a tail/held note is active must not wait for quiet.
+     * Only the edited track is stopped. */
+    assert(!gns_factory(0,GJ_ANALOG,0));
+    assert(!gns_factory(3,GJ_DRUM,0));
+    trk_note_on_raw(&trk[0],60,110);
+    trk_note_on_raw(&trk[3],36,110);
+    step();
+    assert(!gns_quiet(0)&&!gns_quiet(3));
+    assert(!gns_factory(3,GJ_DRUM,1)&&trk[3].preset==1&&gns_quiet(3));
+    assert(!gns_quiet(0));
+    trk_note_on_raw(&trk[3],49,110);step();
+    assert(!gns_factory(3,GJ_DRUM,2)&&trk[3].preset==2&&gns_quiet(3));
+    trk_note_on_raw(&trk[3],36,110);step();
+    assert(!gns_pad_model(3,GD_KICK,GD_909)&&gh_kit[3].pad[GD_KICK].model==GD_909);
+    trk_note_on_raw(&trk[3],36,110);step();
+    assert(!gns_factory(3,GJ_LOFI,0)&&trk[3].engine==ENGI_LOFI&&gns_quiet(3));
+    assert(!gns_factory(0,GJ_ANALOG,1)&&gns_quiet(0));
+    assert(!gns_factory(0,GJ_ANALOG,0));
+    assert(!gns_factory(3,GJ_DRUM,0));
     static gj_track snapshots[4];
     for(unsigned t=0;t<4;t++){
         int rc=gns_capture_track(t,&snapshots[t]);

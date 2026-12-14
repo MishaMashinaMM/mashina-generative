@@ -342,6 +342,40 @@ static uint32_t key_leds(uint32_t *br)                 /* (*br: a layer's keys t
 #if FELUCCA_NO_SEQUENCER
 static uint8_t live_recall_on; /* REC long-press toggles performance recall */
 #endif
+#if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && MASHINA_GENERATIVE_RUNTIME
+/* GENERATIVE owns its panel state; don't root the legacy editor to light
+ * the matrix. Idle controls glow, selected/held controls light brightly. */
+static void gui_leds(void){
+    static uint8_t ready;
+    static const uint8_t buttons[GUI_N]={B_SCL,B_ENV,B_LFO,B_GLO,B_SEQ,B_PLAY,B_EDIT,B_ARP,B_SEQ};
+    uint8_t full[FM1_NCOL]={0},dim[FM1_NCOL]={0};
+    if(fm1_led_anim_on())return;
+    if(!ready){led_pos_init();ready=1;}
+    uint32_t active=1u<<buttons[gui_page];
+    if(gui_page==GUI_SOUND&&gui_sub[GUI_SOUND]==7u)active=1u<<B_FX;
+    if(gr_running||gr_request==1u||gr_request==3u)active|=1u<<B_PLAY;
+#if GR_NATIVE_SONG
+    if(gui_page==GUI_SONG)active|=1u<<B_GLO;
+    if(gui_clean)active=(1u<<B_REC)|(1u<<B_SAVE);
+#endif
+    uint32_t held=fm1_in.buttons;
+    for(unsigned k=0;k<NB;k++){
+        unsigned id=panel.btn[k];
+        if((active&(1u<<k))||(held&(1u<<id)))led_put(full,id,1);
+        else led_put(dim,id,1);
+    }
+    for(unsigned k=0;k<27;k++){
+        if(fm1_in.notes&(1u<<k))led_put(full,14u+k,1);
+        else led_put(dim,14u+k,1);
+    }
+    if(gr_running)full[LED_PLAY_GREEN>>3]|=(uint8_t)(1u<<(LED_PLAY_GREEN&7u));
+    fm1_led_dim_level(0);
+    for(unsigned c=0;c<FM1_NCOL;c++){
+        fm1_led_dim[c]=dim[c];fm1_led_mid[c]=dim[c];fm1_led_breath[c]=0;fm1_led_hi[c]=0;
+    }
+    for(unsigned c=0;c<FM1_NCOL;c++)fm1_led[c]=full[c];
+}
+#endif
 static void ui_leds(void)
 {
     uint8_t nl[FM1_NCOL] = {0}, nd[FM1_NCOL] = {0}, own[FM1_NCOL] = {0}, og[FM1_NCOL] = {0}, nb[FM1_NCOL] = {0};

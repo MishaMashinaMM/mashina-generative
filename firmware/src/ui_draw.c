@@ -2631,7 +2631,9 @@ static void ui_draw(void)
         unsigned sub=pg+1u,total=gui_pages[gui_page];
         title[n++]=' ';if(sub>=10)title[n++]=(char)('0'+sub/10);title[n++]=(char)('0'+sub%10);
         title[n++]='/';if(total>=10)title[n++]=(char)('0'+total/10);title[n++]=(char)('0'+total%10);title[n]=0;
-        draw_text_line(4,27,232,&AF_M,title,T_THEME,T_BG,0);
+        draw_text_line(4,27,192,&AF_M,title,T_THEME,T_BG,0);
+        char track[3]={'T',(char)('1'+t),0};
+        draw_text_line(198,27,38,&AF_M,track,T_THEME,T_BG,1);
     }
     unsigned bat=batt_shown(),load=head_load();
     if(change||old_batt!=bat||old_load!=load||old_run!=gr_running||old_dirty!=dirty){
@@ -2690,7 +2692,7 @@ static void ui_draw(void)
             gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":gui_page==GUI_SOUND?"EDIT SOUND / PRESET SELECT":"REC: GENERATE / PLAY: LOOP";
         if(gui_page==GUI_NOTE){
             char n[12];fmt_int(n,(int32_t)gui_note_clamp(t)+1);
-            memcpy(footer,"NOTE ",5);unsigned j=5;for(unsigned i=0;n[i]&&j<18;i++)footer[j++]=n[i];
+            memcpy(footer,"T1 / NOTE ",10);footer[1]=(char)('1'+t);unsigned j=10;for(unsigned i=0;n[i]&&j<21;i++)footer[j++]=n[i];
             memcpy(footer+j," / PRESET",10);
             if(!gr_error)msg="REC: INSERT / OCT-: DELETE";
         }

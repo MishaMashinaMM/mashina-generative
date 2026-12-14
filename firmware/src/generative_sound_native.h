@@ -38,6 +38,24 @@ static int gns_quiet(unsigned t){
     for(unsigned i=0;i<NVOICE;i++)if(trk[t].v[i].active)return 0;
     return 1;
 }
+/* Stop just the edited track, including held-key/MIDI ownership and
+ * one-shot tails. Called with the audio owner excluded. Invalidate
+ * voice and classic-slot ownership immediately rather than waiting for
+ * a quiet envelope or a muted track to render its release. */
+static void gns_cut(unsigned ti){
+    track_t *t=&trk[ti];
+    mo_flush_of(1u<<ti);
+    midi_silence_track(ti);
+    for(unsigned k=0;k<27u;k++)if(kb_trk[k]==ti){
+        kb_note[k]=KB_SILENT;kb_on[k]=kb_sn[k]=0;
+    }
+    for(unsigned i=0;i<NVOICE;i++)gh_end(&t->v[i]);
+    for(unsigned i=0;i<GH_SLOTS;i++)if(gh_pool[i].used&&gh_pool[i].track==ti)
+        gh_pool[i].used=gh_pool[i].live=0;
+    t->xf_on=t->xf=t->xf_dip=t->xin=t->xp_n=0;
+    if(xf_snap_t==ti)xf_snap_t=0xffu;
+    t->nmono=t->mono_note=0;
+}
 /* Already validated, silent. All field publication is serialized by the
  * native caller; engine_block sees a fully consistent new sound. */
 static void gns_apply(unsigned ti,const gj_sound *s){
@@ -67,7 +85,7 @@ static void gns_apply_track(unsigned t,const gj_track *v){
 
 /* Factory selection without rooting the retired engines' preset loaders.
  * Preserve the track mixer/routing; use the actual imported sound bank
- * and independent FM6 voice. Only called for a silent track. */
+ * and independent FM6 voice. Validate the replacement, then cut the old track. */
 static unsigned gns_factory_count(unsigned engine){
     return engine==GJ_DRUM?3u:engine<=GJ_DRUM?ENGINES[gns_engines[engine]]->npresets:0u;
 }
@@ -78,7 +96,6 @@ static const char *gns_factory_name(unsigned engine,unsigned index){
 }
 static int gns_factory(unsigned ti,unsigned engine,unsigned index){
     if(ti>=4||index>=gns_factory_count(engine))return SS_BAD;
-    if(!gns_quiet(ti))return SS_BUSY;
     gj_sound s={0};
     unsigned e=gns_engines[engine];const engine_t *eng=ENGINES[e];
     const preset_t *p=&eng->presets[engine==GJ_DRUM?0:index];
@@ -101,11 +118,10 @@ static int gns_factory(unsigned ti,unsigned engine,unsigned index){
     if(engine==GJ_FM6){uint8_t patch[FP_SIZE+1u];fm6_unpack(FM6_IMPORT_PATCH[index],patch);fm6_sanitize(patch);memcpy(s.fm,patch,FP_SIZE);s.param[P_E7]=FM6_OWN;}
     if(engine==GJ_DRUM){if(!index)gd_acoustic(&s.kit);else gd_default(&s.kit,index==2);}
     if(!gns_valid(&s))return SS_BAD;
-    gns_apply(ti,&s);trk[ti].preset=(uint8_t)index;return SS_OK;
+    gns_cut(ti);gns_apply(ti,&s);trk[ti].preset=(uint8_t)index;return SS_OK;
 }
 static int gns_pad_model(unsigned ti,unsigned pad,unsigned model){
     if(ti>=4||pad>=GD_PADS||trk[ti].eng_req!=ENGI_DRUMAC)return SS_BAD;
-    if(!gns_quiet(ti))return SS_BUSY;
     gd_kit kit;
     if(gh_ready[ti])kit=gh_kit[ti];else gd_acoustic(&kit);
     gd_pad *p=&kit.pad[pad];
@@ -114,11 +130,12 @@ static int gns_pad_model(unsigned ti,unsigned pad,unsigned model){
     else if(model==GD_909&&pad<GD_COWBELL)p->kind=gd_909_kind[pad];
     else return SS_BAD;
     p->model=(uint8_t)model;
+    if(!gd_valid(&kit))return SS_BAD;
+    gns_cut(ti);engine_block(&trk[ti]);
     return gh_set_kit(&trk[ti],&kit)?SS_OK:SS_BAD;
 }
 static int gns_pad_edit(unsigned ti,unsigned pad,unsigned field,unsigned value){
     if(ti>=4||pad>=GD_PADS||field>9||value>127||trk[ti].eng_req!=ENGI_DRUMAC)return SS_BAD;
-    if(!gns_quiet(ti))return SS_BUSY;
     gd_kit kit;
     if(gh_ready[ti])kit=gh_kit[ti];else gd_acoustic(&kit);
     gd_pad *p=&kit.pad[pad];
@@ -126,6 +143,8 @@ static int gns_pad_edit(unsigned ti,unsigned pad,unsigned field,unsigned value){
     else if(field==9)p->pan=(uint8_t)value;
     else if(p->model==GD_AC&&(field==2||field==6||field==7))return SS_BAD;
     else p->edit[field]=(uint8_t)value;
+    if(!gd_valid(&kit))return SS_BAD;
+    gns_cut(ti);engine_block(&trk[ti]);
     return gh_set_kit(&trk[ti],&kit)?SS_OK:SS_BAD;
 }
 

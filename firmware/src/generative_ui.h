@@ -87,9 +87,8 @@ static gui_field gui_sound_get(unsigned t,unsigned pg,unsigned k){
 static void gui_sound_turn(unsigned t,unsigned pg,unsigned k,int32_t delta){
     unsigned e=gui_sound_engine(t);
     if(!delta)return;
-    if(!pg&&e==GJ_DRUM&&k==2){gui_pad[t]=(uint8_t)clamp((int32_t)gui_pad[t]+delta,0,15);return;}
+    if(!pg&&e==GJ_DRUM&&k==2){gui_pad[t]=(uint8_t)clamp((int32_t)gui_pad[t]+delta,0,15);gr_error=0;return;}
     uint32_t irq=irq_save();int rc=SS_OK;
-    if(!gns_quiet(t)){irq_restore(irq);gr_error=GG_INVALID;return;}
     if(!pg&&k<=1){
         unsigned engine=k==0?(unsigned)clamp((int32_t)e+delta,0,3):e;
         unsigned index=k==0?0:(unsigned)clamp((int32_t)trk[t].preset+delta,0,gns_factory_count(e)-1);
