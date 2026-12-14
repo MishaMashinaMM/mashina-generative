@@ -6,9 +6,9 @@
 static gg_note src[GG_TRACKS][N],dst[GG_TRACKS][N];
 static uint8_t wire[GP_HEADER+GG_TRACKS*N*6],bad[sizeof wire];
 int main(void){
-    gg_global g={101,0,GG_MINOR,4,3,4,60,80};
+    gg_global g={101,0,GG_MINOR,4,3,4,60,80,0,0,0};
     gg_harmony h;
-    gg_part part={GG_BASS,36,84,65,70,80,90,40};
+    gg_part part={GG_BASS,36,84,65,70,80,90,40,0,0,0,0,0};
     gp_pattern p={.name="Trial 1",.bpm=107,.bars=4,.beats=3,.unit=4},q={0};
     size_t n=0,t,k,total;unsigned modes;
     assert(!gg_harmonize(&g,&h));
