@@ -2314,7 +2314,7 @@ static void ui_input(void)
 #endif
             if(gui_page==GUI_NOTE&&gui_sub[GUI_NOTE]!=2&&gui_sub[GUI_NOTE]!=4){
                 unsigned t=gui_track(),n=gr_work.valid?gr_work.pattern.tracks[t].count:0;
-                if(preset){gui_note_index[t]=(uint16_t)clamp((int32_t)gui_note_clamp(t)+preset,0,n?n-1:0);gui_refresh=1;}
+                if(preset){gui_note_index[t]=(uint16_t)clamp((int32_t)gui_note_clamp(t)+preset,0,n?n-1:0);gui_visual_dirty=1;}
                 if(pressed&(1u<<panel.btn[B_REC]))gui_note_change(GR_NOTE_INSERT,0,0);
                 if(!(held&(1u<<panel.btn[B_GLO]))&&(pressed&(1u<<panel.btn[B_OCTDN])))gui_note_change(GR_NOTE_DELETE,0,0);
             }
@@ -2334,6 +2334,8 @@ static void ui_input(void)
 #if GR_NATIVE_SONG
             if(gui_page==GUI_SONG){
                 grdb_type=GB_SONG;grdb_save_new();
+            }else if(gui_page==GUI_NOTE){
+                grdb_type=GB_PATTERN;grdb_save_new();gui_page=GUI_DB;gui_refresh=1;
             }else
 #endif
             {
@@ -2355,11 +2357,11 @@ static void ui_input(void)
     /* Track/note selection in visual views is safe during playback;
      * the underlying note data remains immutable. */
     if(gr_running&&gui_page==GUI_NOTE&&gui_sub[GUI_NOTE]<3){
-        if(select){song.sel=(uint8_t)clamp((int32_t)gui_track()+select,0,3);gui_refresh=1;}
+        if(select){song.sel=(uint8_t)clamp((int32_t)gui_track()+select,0,3);gui_visual_dirty=1;}
         if(preset&&gui_sub[GUI_NOTE]<2){
             unsigned t=gui_track(),n=gr_work.valid?gr_work.pattern.tracks[t].count:0;
             gui_note_index[t]=(uint16_t)clamp((int32_t)gui_note_clamp(t)+preset,0,n?n-1:0);
-            gui_refresh=1;
+            gui_visual_dirty=1;
         }
     }
     if(pressed&(1u<<panel.btn[B_PLAY])){

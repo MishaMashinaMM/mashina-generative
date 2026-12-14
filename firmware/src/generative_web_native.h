@@ -52,7 +52,7 @@ static void grweb_service(void){
     uint8_t cmd=grweb_raw[1];unsigned reply=0;int rc;
     grweb_reply[0]=1;grweb_reply[1]=cmd|128u;
     grweb_reply[2]=grweb_raw[2];grweb_reply[3]=grweb_raw[3];
-    if(gr_running||gr_request||gr_song_mode||grdb_write_busy)rc=SS_BUSY;
+    if(gr_running||gr_request||gr_song_mode||grdb_write_busy||grdb_preview_active)rc=SS_BUSY;
     else{
         if(cmd==GW_INFO&&!grdb_store.ready&&!grweb.active)grdb_probe();
         /* Compact command plus body, removing sequence and version. */

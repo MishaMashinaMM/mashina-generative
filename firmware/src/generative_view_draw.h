@@ -14,10 +14,10 @@ static void gv_note_name(char *s,unsigned p){
     int octave=(int)(p/12u)-1;if(octave<0){s[i++]='-';octave=-octave;}
     s[i++]=(char)('0'+octave);s[i]=0;
 }
-static void gv_cat(char *s,const char *tail){unsigned i=0;while(s[i])i++;while((* (s+i++)=*tail++));}
+static void gv_cat(char *s,const char *tail){unsigned i=0;while(s[i])i++;do{s[i++]=*tail;}while(*tail++); }
 static unsigned gv_drum_pad(unsigned pitch){
 #if GR_NATIVE_SONG
-    for(unsigned i=0;i<16;i++)if(gd_note[i]==pitch)return i;
+    return gui_note_pad(pitch);
 #else
     (void)pitch;
 #endif
@@ -61,7 +61,8 @@ static void gv_plot(const gv_draw *v,int offset,int labels){
         cv_rect(GV_X+(int)x-offset,y0,1,rh*rows,tick%v->time.bar==0?T_MID:T_DIM);
         if(labels&&tick%v->time.bar==0){
             char b[8];fmt_int(b,(int32_t)(tick/v->time.bar+1u));
-            if(x+12<GV_W)cv_text(GV_X+x+2,0,&AF_X,b,T_TEXT);
+            unsigned stride=(22u*v->time.length+GV_W*v->time.bar-1u)/(GV_W*v->time.bar);
+            if(x+12<GV_W&&(!x||((tick-v->time.first)/v->time.bar)%stride==0))cv_text(GV_X+x+2,0,&AF_X,b,T_TEXT);
         }
     }
     for(unsigned t=0;t<4;t++){
@@ -95,12 +96,13 @@ static void gv_draw_name(int change){
     }else cv_text_in(0,50,240,&AF_M,"NO PATTERN",T_TEXT,T_BG);
     cv_blit(0,48);lcd_sync();
     draw_text_line(0,198,240,&AF_S,"ALGORITHM: VIEW",T_MID,T_BG,1);
-    draw_text_line(0,214,240,&AF_S,"SEQ: PATTERNS / GLO+SAVE: NEW",T_THEME,T_BG,1);
-    draw_text_line(0,228,240,&AF_X,"SELECT PATTERN TYPE BEFORE SAVE",T_MID,T_BG,1);
+    draw_text_line(0,214,240,&AF_S,"SAVE: NEW PATTERN",T_THEME,T_BG,1);
+    draw_text_line(0,227,240,&AF_X,"SEQ: SAVED PATTERNS",T_MID,T_BG,1);
 }
 static void gui_draw_visual(unsigned t,unsigned pg,int change){
     static gv_draw old;static int old_head=-1;static unsigned old_tick_ms;
     static int old_valid=-1,old_run=-1,old_err=999;static uint8_t old_note_page=255;
+    change|=gui_visual_dirty;gui_visual_dirty=0;
     if(pg==4){gv_draw_name(change||old_note_page!=pg);old_note_page=(uint8_t)pg;return;}
     if(old_note_page!=pg){change=1;old_note_page=(uint8_t)pg;}
     if(old_valid!=gr_work.valid||old_run!=gr_running||old_err!=gr_error){change=1;old_valid=gr_work.valid;old_run=gr_running;old_err=gr_error;}
@@ -141,9 +143,9 @@ static void gui_draw_visual(unsigned t,unsigned pg,int change){
         draw_text_line(0,196,240,&AF_X,line,T_TEXT,T_BG,1);
         draw_text_line(0,209,240,&AF_X,pg==2?"SELECT: TRACK  ALGORITHM: VIEW":"SELECT: TRACK  ALG: VIEW  PRESETS: NOTE",T_MID,T_BG,1);
         const char *knobs=pg==2?"ALL TRACKS / PLAY: AUDITION":playing?"PLAY: STOP / NOTE EDIT LOCKED":
-            v.drum?"K1 PAD NOTE  K2 TIME  K3 LEN  K4 VEL":"K1 PITCH  K2 TIME  K3 LEN  K4 VEL";
+            v.drum?"K1 PAD  K2 TIME  K3 LEN  K4 VEL":"K1 PITCH  K2 TIME  K3 LEN  K4 VEL";
         draw_text_line(0,220,240,&AF_X,knobs,T_MID,T_BG,1);
-        draw_text_line(0,230,240,&AF_X,gr_error?"EDIT REJECTED / CHECK NOTES":pg==2?"ALGORITHM: NOTE EDIT / NAME":"REC: INSERT / OCT-: DELETE",T_THEME,T_BG,1);
+        draw_text_line(0,230,240,&AF_X,gr_error?"EDIT REJECTED / CHECK NOTES":pg==2?"SAVE: NEW PATTERN":"REC: INSERT / OCT-: DELETE",T_THEME,T_BG,1);
         old=v;old_head=head;old_tick_ms=fm1_ms;
     }else if(head!=old_head&&(fm1_ms-old_tick_ms>=45u||head<0)){
         /* Restore the previous column with exactly the same note/grid raster.
@@ -162,8 +164,8 @@ static void gui_draw_pattern_list(int change){
     cv_begin(240,146,T_BG);
     char b[32],n[12];
     fmt_int(b,gui_pattern_list.rank);gv_cat(b,"/");fmt_int(n,gui_pattern_list.count);gv_cat(b,n);
-    cv_text(3,0,&AF_X,"ID       PATTERN                       BARS BPM",T_MID);
-    cv_text_r(237,0,&AF_X,b,T_TEXT,T_BG);
+    cv_text(5,0,&AF_X,"ID",T_MID);cv_text(43,0,&AF_X,"PATTERN",T_MID);
+    cv_text_r(197,0,&AF_X,"BARS",T_MID,T_BG);cv_text_r(234,0,&AF_X,"BPM",T_MID,T_BG);
     if(!gui_pattern_list.shown){
         cv_text_in(0,59,240,&AF_M,grdb_status?"STORAGE NOT READY":"NO SAVED PATTERNS",T_TEXT,T_BG);
     }
@@ -178,7 +180,8 @@ static void gui_draw_pattern_list(int change){
         if(r->id==grdb_loaded)cv_rect(39,y+3,2,11,T_TEXT);
     }
     cv_blit(0,48);lcd_sync();
-    draw_text_line(0,196,240,&AF_X,grdb_preview_active?"PREVIEW / DRAFT PRESERVED":"SELECT: PATTERN  K1: OBJECT TYPE",T_MID,T_BG,1);
+    draw_text_line(3,196,177,&AF_X,grdb_preview_active?"PREVIEW / DRAFT PRESERVED":"SELECT: PATTERN  K1: TYPE",T_MID,T_BG,0);
+    draw_text_line(180,196,57,&AF_X,b,T_TEXT,T_BG,2);
     draw_text_line(0,209,240,&AF_X,grdb_status==GB_NOT_BLANK?"REC: CLEAN INIT":grdb_status?"HOME: SCAN / GLO+HOME: INIT":"PLAY: PREVIEW / SAVE: LOAD",grdb_status?T_THEME:T_MID,T_BG,1);
     draw_text_line(0,223,240,&AF_X,grdb_status?"CHECK STORAGE":gr_error?"PREVIEW ERROR":"GLO+SAVE: NEW / ARP: PIANO ROLL",T_THEME,T_BG,1);
 }

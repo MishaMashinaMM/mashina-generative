@@ -361,5 +361,5 @@ static void grdb_load_selected(void){
     if(grdb_type==GB_PROJECT){grdb_load_project();return;}
 #endif
     grdb_status=gbr_load(&grdb_store,grdb_selected,&gr_work,grdb_wire,sizeof grdb_wire);
-    if(!grdb_status){grdb_loaded=grdb_selected;gr_error=0;memset(gui_note_index,0,sizeof gui_note_index);gui_name_cursor=0;gui_refresh=1;}
+    if(!grdb_status){grdb_loaded=grdb_selected;gr_error=0;memset(gui_note_index,0,sizeof gui_note_index);gui_name_cursor=0;gui_visual_dirty=1;}
 }

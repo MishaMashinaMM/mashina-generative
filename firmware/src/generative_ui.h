@@ -126,7 +126,7 @@ static void gui_sound_turn(unsigned t,unsigned pg,unsigned k,int32_t delta){
 }
 #endif
 static uint16_t gui_note_index[4],gui_song_row;
-static uint8_t gui_name_cursor;
+static uint8_t gui_name_cursor,gui_visual_dirty;
 static const char *const gui_note_titles[]={"PIANO ROLL","ROLL 4 BARS","ALL TRACKS","NOTE EDIT","PATTERN NAME"};
 static unsigned gui_name_pos(void){
     unsigned n=gr_work.valid?(unsigned)gp_strlen(gr_work.pattern.name):0;
@@ -137,7 +137,7 @@ static unsigned gui_name_pos(void){
 static void gui_name_turn(unsigned k,int32_t d){
     if(!d||!gr_work.valid)return;
     char *name=gr_work.pattern.name;unsigned len=(unsigned)gp_strlen(name),i=gui_name_pos();
-    if(k==0){gui_name_cursor=(uint8_t)clamp((int32_t)i+d,0,len<GP_NAME?len:GP_NAME-1);gui_refresh=1;return;}
+    if(k==0){gui_name_cursor=(uint8_t)clamp((int32_t)i+d,0,len<GP_NAME?len:GP_NAME-1);gui_visual_dirty=1;return;}
     if(k==1){
         int c=i<len?(uint8_t)name[i]:'A';
         c=clamp(c+d,i?32:33,126);
@@ -151,7 +151,7 @@ static void gui_name_turn(unsigned k,int32_t d){
 #if FELUCCA_FLASH
     grdb_loaded=0;
 #endif
-    gui_refresh=1;
+    gui_visual_dirty=1;
 }
 static unsigned gui_note_clamp(unsigned t){
     unsigned n=gr_work.valid?(unsigned)gr_work.pattern.tracks[t].count:0;
@@ -159,6 +159,12 @@ static unsigned gui_note_clamp(unsigned t){
     else if(gui_note_index[t]>=n)gui_note_index[t]=(uint16_t)(n-1u);
     return gui_note_index[t];
 }
+#if GR_NATIVE_SONG
+static unsigned gui_note_pad(unsigned pitch){
+    for(unsigned i=0;i<16;i++)if(gd_note[i]==pitch)return i;
+    return 16u;
+}
+#endif
 static void gui_note_change(unsigned op,unsigned k,int32_t delta){
     unsigned t=gui_track(),i=gui_note_clamp(t),selected=i;
     if(!gr_work.valid){gr_error=GG_INVALID;return;}
@@ -174,13 +180,23 @@ static void gui_note_change(unsigned op,unsigned k,int32_t delta){
 #endif
     }else if(op==GR_NOTE_REPLACE){
         if(!b->count)return;
-        if(k==0)n.pitch=(uint8_t)clamp((int32_t)n.pitch+delta,0,127);
+        if(k==0){
+#if GR_NATIVE_SONG
+            if(gui_sound_engine(t)==GJ_DRUM){
+                unsigned pad=gui_note_pad(n.pitch);
+                if(pad>=16)pad=delta<0?15u:0u;
+                else pad=(unsigned)clamp((int32_t)pad+delta,0,15);
+                n.pitch=gd_note[pad];
+            }else
+#endif
+            n.pitch=(uint8_t)clamp((int32_t)n.pitch+delta,0,127);
+        }
         else if(k==1)n.start=(uint16_t)clamp((int32_t)n.start+delta,0,(int32_t)(len-n.dur));
         else if(k==2)n.dur=(uint16_t)clamp((int32_t)n.dur+delta,1,(int32_t)(len-n.start));
         else n.vel=(uint8_t)clamp((int32_t)n.vel+delta,1,127);
     }
     gr_error=gr_note_edit(&gr_work,t,i,op,n,&selected);
-    if(!gr_error){gui_note_index[t]=(uint16_t)selected;gui_refresh=1;
+    if(!gr_error){gui_note_index[t]=(uint16_t)selected;gui_visual_dirty=1;
 #if FELUCCA_FLASH
         grdb_loaded=0;
 #endif
@@ -231,7 +247,15 @@ static gui_field gui_get(unsigned k){
         if(!gr_work.valid||!gr_work.pattern.tracks[t].count)return (gui_field){"EMPTY","-",0,0,0,0};
         gg_note n=gr_work.pattern.tracks[t].notes[i];
         unsigned len=gp_length(gr_work.pattern.bars,gr_work.pattern.beats,gr_work.pattern.unit);
-        if(k==0)return gui_number("PITCH",n.pitch,0,127);
+        if(k==0){
+#if GR_NATIVE_SONG
+            if(gui_sound_engine(t)==GJ_DRUM){
+                unsigned pad=gui_note_pad(n.pitch);
+                return (gui_field){"PAD",pad<16?gui_pads[pad]:"UNKNOWN",pad<16?pad:0,0,15,0};
+            }
+#endif
+            return gui_number("PITCH",n.pitch,0,127);
+        }
         if(k==1)return gui_number("START",n.start,0,len-n.dur);
         if(k==2)return gui_number("LENGTH",n.dur,1,len-n.start);
         return gui_number("VELOCITY",n.vel,1,127);
@@ -437,7 +461,7 @@ static void gui_execute(void){
     else if(action==GUI_MUTATE)gr_error=gr_mutate(&gr_work,15,gui_amount);
     else gr_error=gr_continue(&gr_work,gui_extra);
     if(!gr_error){
-        gr_edit=gr_work.profile;memset(gui_note_index,0,sizeof gui_note_index);gui_name_cursor=0;gui_refresh=1;
+        gr_edit=gr_work.profile;memset(gui_note_index,0,sizeof gui_note_index);gui_name_cursor=0;gui_visual_dirty=1;
 #if FELUCCA_FLASH
         grdb_loaded=0;
 #if GR_NATIVE_SONG
