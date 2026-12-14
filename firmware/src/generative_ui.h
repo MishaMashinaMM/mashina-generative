@@ -5,7 +5,7 @@
 enum { GUI_GLOBAL, GUI_PART, GUI_ACTION, GUI_MIX, GUI_DB, GUI_PLAY, GUI_SOUND, GUI_NOTE, GUI_SONG, GUI_N };
 enum { GUI_GENERATE, GUI_REGEN, GUI_VARIATION, GUI_MUTATE, GUI_CONTINUE };
 static uint8_t gui_page,gui_sub[GUI_N],gui_action,gui_amount=25,gui_extra=1;
-static const uint8_t gui_pages[GUI_N]={3,4,1,3,1,1,12,1,2};
+static const uint8_t gui_pages[GUI_N]={3,4,1,7,1,1,12,1,2};
 static const char *const gui_page_name[GUI_N]={"GLOBAL RULES","TRACK RULES","COMPOSE","MIXER","LIBRARY","PLAYBACK","SOUND","NOTE EDIT","SONG EDIT"};
 static const char *const gui_roles[]={"OFF","BASS","LEAD","PAD","CHORD","ARP","COUNTER","TEXTURE","DRUMS"};
 static const char *const gui_scales[]={"MAJOR","MINOR","DORIAN","MIXOLYD","PHRYG","LYDIAN","LOCRIAN"};
@@ -270,6 +270,15 @@ static gui_field gui_get(unsigned k){
             if(k==2)return gui_number("PAN",trk[t].p[P_PAN]+64,0,127);
             return (gui_field){"MUTE",trk[t].p[P_MUTE]?"ON":"OFF",!!trk[t].p[P_MUTE],0,1,0};
         }
+#if GR_NATIVE_SONG
+        if(pg>=3){
+            unsigned id=gns_global_ids[(pg-3u)*4u+k];
+            const param_desc_t *d=&GP[id];
+            int v=clamp(song.g[id],d->min,d->max);const char *name=0;
+            if(d->names){uint32_t n;unsigned i=name_of(d,v,&n);if(i<n)name=d->names[i];}
+            return (gui_field){d->label,name,(uint32_t)(v+128),(uint32_t)(d->min+128),(uint32_t)(d->max+128),0};
+        }
+#endif
         if(pg==2){
             if(k==0)return gui_enum("OUTPUT",gr_output,2,gui_outputs);
             if(k==1)return (gui_field){"USB",usb.config?"LINK":"NONE",0,0,0,0};
@@ -337,7 +346,14 @@ static void gui_turn(unsigned k,int32_t d){
         if(!pg){
             if(k==0)midi_rx[t]=(uint8_t)v;else if(k==1)trk[t].p[P_LEVEL]=(int16_t)v;
             else if(k==2)trk[t].p[P_PAN]=(int16_t)v-64;else trk[t].p[P_MUTE]=(int16_t)v;
-        }else if(pg==2){
+        }
+#if GR_NATIVE_SONG
+        else if(pg>=3){
+            unsigned id=gns_global_ids[(pg-3u)*4u+k];
+            song.g[id]=(int16_t)param_turn(&GP[id],song.g[id],d);
+        }
+#endif
+        else if(pg==2){
             if(k==0){gr_output=(uint8_t)v;gr_error=0;}
         }else{
             if(k==0)midi_transpose[t]=(int8_t)((int)v-36);

@@ -23,6 +23,7 @@ int main(void){
         if(t==GJ_FM6)for(unsigned i=0;i<GJ_FM_BYTES;i++)v->sound.fm[i]=(uint8_t)(i%128);
         if(t==GJ_DRUM){gd_acoustic(&v->sound.kit);v->sound.kit.pad[GD_RIDE].edit[1]=95;}
     }
+    project.has_globals=1;project.output=2;project.global[0]=-12;project.global[1]=63;
     size_t n,m;assert(!gj_encode(&project,encoded,sizeof encoded,&n));
     assert(!gj_decode(&loaded,encoded,n));assert(!gj_encode(&loaded,check,sizeof check,&m)&&n==m&&!memcmp(encoded,check,n));
     for(size_t i=0;i<n;i++)assert(gj_decode(&loaded,encoded,i)==SS_BAD);
@@ -30,6 +31,7 @@ int main(void){
     project.profile=99;assert(gj_save(&store,2,&project,wire,sizeof wire)==SS_MISSING);project.profile=9;
     assert(!gj_save_sound(&store,2,&project.track[3].sound,wire,sizeof wire));
     assert(!gb_open(&store,io));assert(!gj_load(&store,1,&loaded,wire,sizeof wire));
+    assert(loaded.has_globals&&loaded.output==2&&loaded.global[0]==-12&&loaded.global[1]==63);
     assert(loaded.track[3].sound.kit.pad[GD_RIDE].edit[1]==95&&loaded.track[1].sound.fm[100]==100&&loaded.track[2].transpose==-12);
     gb_stats stats;assert(!gb_measure(&store,&stats)&&stats.patterns==1&&stats.songs==1&&stats.profiles==1&&stats.sounds==1&&stats.projects==1);
     assert(gb_delete(&store,GB_PROFILE,9)==SS_BUSY&&gb_delete(&store,GB_SONG,11)==SS_BUSY&&gb_delete(&store,GB_PATTERN,7)==SS_BUSY);

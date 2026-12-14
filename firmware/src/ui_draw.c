@@ -2239,7 +2239,11 @@ static void draw_splash(void)
     lcd_fill(0, 0, 240, 240, T_BG);
     draw_text_box(0, 24, 240, &AF_L, "MASHINA", T_VALUE, 1);
     splash_cog();
+#if MASHINA_GENERATIVE_PLATFORM
+    draw_text_box(0, 146, 240, &AF_M, "GENERATIVE", T_TEXT, 1);
+#else
     draw_text_box(0, 146, 240, &AF_M, "FM1 PERFORMANCE FW", T_TEXT, 1);
+#endif
     draw_text_box(0, 178, 240, &AF_X, "based on Jiant by Juan Jiant", T_MID, 1);
     draw_text_box(0, 193, 240, &AF_X, "Misha Mashina", T_MID, 1);
     draw_text_box(0, 220, 240, &AF_X, version, T_DIM, 1);
@@ -2629,6 +2633,7 @@ static void ui_draw(void)
         if(!value){
             if(v.hex){static const char hx[]="0123456789ABCDEF";for(unsigned i=0;i<8;i++)b[i]=hx[(v.value>>(28-4*i))&15u];b[8]=0;}
             else if(gui_page==GUI_MIX&&pg==1&&k==0)fmt_int(b,(int32_t)v.value-36);
+            else if(gui_page==GUI_MIX&&pg>=3)fmt_int(b,(int32_t)v.value-128);
             else if(gui_page==GUI_MIX&&!pg&&k==2)fmt_int(b,(int32_t)v.value-64);
             else if(gui_page==GUI_SONG&&!pg&&k==3)fmt_int(b,(int32_t)v.value-36);
 #if GR_NATIVE_SONG

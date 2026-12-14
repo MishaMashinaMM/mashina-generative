@@ -13,7 +13,7 @@ const signed=x=>x>127?x-256:x;
 const types=["","Pattern","Song","Profile","Sound","Project"];
 export const typeName=t=>types[t]??"Unknown";
 const key=(t,id)=>t+":"+id;
-const cap=[0,6180,8220,116,472,1948];
+const cap=[0,6180,8220,116,472,1982];
 function nameAt(b,o){
     let s="",end=false;
     for(let i=0;i<16;i++){const x=b[o+i];if(!x)end=true;else{check(!end&&x>=32&&x<=126,"Invalid native name");s+=String.fromCharCode(x);}}
@@ -47,7 +47,7 @@ function profile(b){
     return {name:nameAt(b,4)};
 }
 export function decodeProject(b){
-    check(b.length>=28&&b[0]===71&&b[1]===74&&b[2]===1&&!b[3]&&!b[26]&&!b[27],"Invalid GJ1 project");
+    check(b.length>=28&&b[0]===71&&b[1]===74&&(b[2]===1||b[2]===2)&&!b[3]&&!b[26]&&!b[27],"Invalid GJ1 project");
     let at=28;const routes=[];
     for(let t=0;t<4;t++){
         check(at+8<=b.length&&!b[at+5],"Invalid project track");
@@ -58,8 +58,15 @@ export function decodeProject(b){
         routes.push({name:"T"+(t+1)+" "+s.name,channel,level,pan,mute,transpose,drum:s.engine===3,engine:s.engine});
         at+=8+n;
     }
+    let output=0,globals=null;
+    if(b[2]===2){
+        check(b.length-at===34&&b[at]<=2&&!b[at+1],"Invalid project global block");
+        output=b[at];globals=[];
+        for(let i=0;i<16;i++){let v=u16(b,at+2+2*i);if(v>=32768)v-=65536;globals.push(int(v,-128,255,"Global parameter"));}
+        at+=34;
+    }
     check(at===b.length,"Trailing project data");
-    return {name:nameAt(b,4),pattern:u16(b,20),song:u16(b,22),profile:u16(b,24),routes};
+    return {name:nameAt(b,4),pattern:u16(b,20),song:u16(b,22),profile:u16(b,24),routes,output,globals};
 }
 export function describe(type,b){
     int(type,1,5,"Object type");check(b instanceof Uint8Array&&b.length<=cap[type],"Invalid record size");

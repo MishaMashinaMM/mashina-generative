@@ -30,7 +30,7 @@ static int grweb_put(void *ctx,uint8_t type,uint16_t id,const uint8_t *b,uint16_
         gj_sound *p=&grdb_project.track[0].sound;
         if(gj_sound_decode(p,b,n)||!gns_valid(p))return SS_BAD;
     }else if(type==GB_PROJECT){
-        if(gj_decode(&grdb_project,b,n))return SS_BAD;
+        if(gj_decode(&grdb_project,b,n)||!gns_global_valid(&grdb_project))return SS_BAD;
         for(unsigned t=0;t<4;t++)if(!gns_valid(&grdb_project.track[t].sound))return SS_BAD;
         if((rc=gj_refs(&grdb_store,&grdb_project)))return rc;
     }else return SS_BAD;

@@ -182,7 +182,7 @@ static int gb_delete(ss_store *s,uint8_t type,uint16_t id){
                 uint8_t head[28];
                 if(q.len<sizeof head)return SS_BAD;
                 if((rc=ss_read(s,q.off+SO_HEAD,head,sizeof head)))return rc;
-                if(head[0]!='G'||head[1]!='J'||head[2]!=1||head[3])return SS_BAD;
+                if(head[0]!='G'||head[1]!='J'||(head[2]!=1&&head[2]!=2)||head[3])return SS_BAD;
                 if(ss_u16(head+(type==GB_PATTERN?20u:type==GB_SONG?22u:24u))==id)return SS_BUSY;
             }
             off+=q.span;

@@ -9,6 +9,8 @@ const sounds=[0,1,2,3].map(snd),p=new Uint8Array(28+sounds.reduce((n,x)=>n+8+x.l
 p.set([71,74,1,0,80]);p[20]=1;p[22]=7;
 let at=28;for(let t=0;t<4;t++){const x=sounds[t];p.set([t===3?10:t+1,100,64,t===1?1:0,t===0?12:0,0,x.length&255,x.length>>>8],at);p.set(x,at+8);at+=8+x.length;}
 const records=[{type:1,id:1,bytes:a},{type:1,id:2,bytes:b},{type:2,id:7,bytes:s},{type:5,id:8,bytes:p},{type:4,id:22,bytes:sounds[2]}];
+const p2=new Uint8Array(p.length+34);p2.set(p);p2[2]=2;p2[p.length]=2;p2[p.length+2]=244;p2[p.length+3]=255;
+assert.equal(decodeProject(p2).output,2);assert.equal(decodeProject(p2).globals[0],-12);
 const project=decodeProject(p);assert.equal(project.routes[0].transpose,12);assert.equal(project.routes[1].mute,true);assert.equal(project.routes[3].drum,true);
 const closed=closure(records,[records[3]]);assert.equal(closed.length,4);
 const packed=encodeBundle(records,[records[3]]),decoded=decodeBundle(packed);assert.equal(decoded.length,4);

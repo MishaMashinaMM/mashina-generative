@@ -16,14 +16,16 @@ enum { GJ_ANALOG,GJ_FM6,GJ_LOFI,GJ_DRUM };
 #define GJ_SOUND_MAX (GJ_SOUND_HEAD+2u*GJ_PARAM_MAX+GJ_KIT_BYTES)
 #define GJ_HEAD 28u
 #define GJ_TRACK_HEAD 8u
-#define GJ_MAX (GJ_HEAD+4u*(GJ_TRACK_HEAD+GJ_SOUND_MAX))
+#define GJ_GLOBALS 16u
+#define GJ_GLOBAL_BYTES (2u*GJ_GLOBALS+2u)
+#define GJ_MAX (GJ_HEAD+4u*(GJ_TRACK_HEAD+GJ_SOUND_MAX)+GJ_GLOBAL_BYTES)
 typedef struct {
     char name[17];uint8_t engine,count;
     int16_t param[GJ_PARAM_MAX];
     uint8_t fm[GJ_FM_BYTES];gd_kit kit;
 } gj_sound;
 typedef struct {uint8_t channel,level,pan,mute;int8_t transpose;gj_sound sound;} gj_track;
-typedef struct {char name[17];uint16_t pattern,song,profile;gj_track track[4];} gj_project;
+typedef struct {char name[17];uint16_t pattern,song,profile;gj_track track[4];uint8_t has_globals,output;int16_t global[GJ_GLOBALS];} gj_project;
 static int gj_name(char out[17],const uint8_t *b){
     unsigned end=0;for(unsigned i=0;i<16;i++){unsigned c=b[i];if(!c)end=1;else if(end||c<32||c>126)return SS_BAD;out[i]=(char)c;}
     out[16]=0;return out[0]?SS_OK:SS_BAD;
@@ -67,12 +69,17 @@ static int gj_sound_decode(gj_sound *out,const uint8_t *b,size_t n){
 static int gj_track_valid(const gj_track *v){
     return v->channel>=1&&v->channel<=16&&v->level<=127&&v->pan<=127&&v->mute<=1&&v->transpose>=-36&&v->transpose<=36&&gj_sound_valid(&v->sound);
 }
+static int gj_global_valid(const gj_project *p){
+    if(p->has_globals>1||p->output>2)return 0;
+    if(p->has_globals)for(unsigned i=0;i<GJ_GLOBALS;i++)if(p->global[i]<-128||p->global[i]>255)return 0;
+    return 1;
+}
 static int gj_encode(const gj_project *p,uint8_t *b,size_t cap,size_t *len){
-    if(!p||!b||!len||!gp_name_ok(p->name))return SS_BAD;
-    size_t n=GJ_HEAD;
+    if(!p||!b||!len||!gp_name_ok(p->name)||!gj_global_valid(p))return SS_BAD;
+    size_t n=GJ_HEAD+(p->has_globals?GJ_GLOBAL_BYTES:0u);
     for(unsigned t=0;t<4;t++){if(!gj_track_valid(&p->track[t]))return SS_BAD;n+=8+gj_size(&p->track[t].sound);}
     if(n>cap)return SS_FULL;
-    memset(b,0,n);b[0]='G';b[1]='J';b[2]=1;memcpy(b+4,p->name,gp_strlen(p->name));
+    memset(b,0,n);b[0]='G';b[1]='J';b[2]=p->has_globals?2:1;memcpy(b+4,p->name,gp_strlen(p->name));
     ss_p16(b+20,p->pattern);ss_p16(b+22,p->song);ss_p16(b+24,p->profile);
     size_t at=GJ_HEAD;
     for(unsigned t=0;t<4;t++){
@@ -81,13 +88,18 @@ static int gj_encode(const gj_project *p,uint8_t *b,size_t cap,size_t *len){
         int rc=gj_sound_encode(&v->sound,b+at+8,cap-at-8,&bytes);if(rc)return rc;
         ss_p16(b+at+6,(uint16_t)bytes);at+=8+bytes;
     }
+    if(p->has_globals){
+        b[at]=p->output;b[at+1]=0;
+        for(unsigned i=0;i<GJ_GLOBALS;i++)ss_p16(b+at+2u+2u*i,(uint16_t)p->global[i]);
+    }
     *len=n;return SS_OK;
 }
 static int gj_decode(gj_project *out,const uint8_t *b,size_t n){
     char name[17];gj_track tmp;
-    if(!out||!b||n<GJ_HEAD||n>GJ_MAX||b[0]!='G'||b[1]!='J'||b[2]!=1||b[3]||b[26]||b[27]||gj_name(name,b+4))return SS_BAD;
+    if(!out||!b||n<GJ_HEAD||n>GJ_MAX||b[0]!='G'||b[1]!='J'||(b[2]!=1&&b[2]!=2)||b[3]||b[26]||b[27]||gj_name(name,b+4))return SS_BAD;
     /* First pass validates without touching the destination; the second
      * decodes the already checked stable bytes. Keep stack below 1.5 KiB. */
+    unsigned globals=b[2]==2;int16_t values[GJ_GLOBALS]={0};uint8_t output=0;
     for(unsigned pass=0;pass<2;pass++){
         size_t at=GJ_HEAD;
         for(unsigned t=0;t<4;t++){
@@ -98,10 +110,19 @@ static int gj_decode(gj_project *out,const uint8_t *b,size_t n){
             if(gj_sound_decode(&v->sound,b+at+8,bytes)||!gj_track_valid(v))return SS_BAD;
             at+=8+bytes;
         }
+        if(globals){
+            if(n-at!=GJ_GLOBAL_BYTES||b[at]>2||b[at+1])return SS_BAD;
+            output=b[at];
+            for(unsigned i=0;i<GJ_GLOBALS;i++){
+                int16_t v=(int16_t)ss_u16(b+at+2u+2u*i);if(v< -128||v>255)return SS_BAD;values[i]=v;
+            }
+            at+=GJ_GLOBAL_BYTES;
+        }
         if(at!=n)return SS_BAD;
     }
     memcpy(out->name,name,sizeof name);
     out->pattern=ss_u16(b+20);out->song=ss_u16(b+22);out->profile=ss_u16(b+24);
+    out->has_globals=(uint8_t)globals;out->output=output;memcpy(out->global,values,sizeof values);
     return SS_OK;
 }
 static int gj_refs(ss_store *s,const gj_project *p){
@@ -122,7 +143,7 @@ static int gj_load(ss_store *s,uint16_t id,gj_project *p,uint8_t *buf,size_t cap
     if((rc=so_find(s,GB_PROJECT,id,&r)))return rc;
     if(r.len>cap||r.len>GJ_MAX)return SS_FULL;
     if((rc=ss_read(s,r.off+SO_HEAD,buf,r.len)))return rc;
-    if(r.len<GJ_HEAD||buf[0]!='G'||buf[1]!='J'||buf[2]!=1)return SS_BAD;
+    if(r.len<GJ_HEAD||buf[0]!='G'||buf[1]!='J'||(buf[2]!=1&&buf[2]!=2))return SS_BAD;
     const uint8_t types[3]={GB_PATTERN,GB_SONG,GB_PROFILE};
     for(unsigned i=0;i<3;i++){uint16_t ref=ss_u16(buf+20+2u*i);so_rec q;
         if(ref&&(rc=so_find(s,types[i],ref,&q)))return rc;

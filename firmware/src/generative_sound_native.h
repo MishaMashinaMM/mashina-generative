@@ -128,3 +128,29 @@ static int gns_pad_edit(unsigned ti,unsigned pad,unsigned field,unsigned value){
     else p->edit[field]=(uint8_t)value;
     return gh_set_kit(&trk[ti],&kit)?SS_OK:SS_BAD;
 }
+
+/* Stable GJ2 project global order, shared by GLO pages 4..7. */
+static const uint8_t gns_global_ids[GJ_GLOBALS]={
+    G_TUNE,G_DJF,G_CLIP,G_WIDTH,
+    G_DTIME,G_DFDBK,G_DCOLOR,G_DMIX,
+    G_RSIZE,G_RDAMP,G_RTYPE,G_RWIDE,
+    G_CRATE,G_CDEPTH,G_CSTER,G_DPING
+};
+static int gns_global_valid(const gj_project *p){
+    if(!gj_global_valid(p))return 0;
+    if(p->has_globals)for(unsigned i=0;i<GJ_GLOBALS;i++){
+        const param_desc_t *d=&GP[gns_global_ids[i]];
+        if(p->global[i]<d->min||p->global[i]>d->max)return 0;
+    }
+    return 1;
+}
+static void gns_global_capture(gj_project *p){
+    p->has_globals=1;p->output=gr_output;
+    for(unsigned i=0;i<GJ_GLOBALS;i++)p->global[i]=song.g[gns_global_ids[i]];
+}
+static void gns_global_apply(const gj_project *p){
+    gr_output=p->has_globals?p->output:GR_OUT_INTERNAL;
+    for(unsigned i=0;i<GJ_GLOBALS;i++){
+        unsigned id=gns_global_ids[i];song.g[id]=p->has_globals?p->global[i]:GP[id].def;
+    }
+}

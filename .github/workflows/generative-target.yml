@@ -81,7 +81,8 @@ jobs:
           import sys
           sys.path.insert(0,"tools")
           import build as b
-          b.VERSION="generative-audit"
+          b.VERSION="v0.1-audit"
+          b.PRODUCT="FM-1_940"
           b.generate()
           img,syms,dis,rt=b.build_app()
           errors,notes=b.check(img,syms,dis,rt)

@@ -127,7 +127,11 @@
 #define FELUCCA_HOTRAM 1         /* (JIANT 0.6.78, experimental) core 0's hottest audio code in RAM (core.h) */
 #endif
 #ifndef FELUCCA_ID
-#define FELUCCA_ID "FM-1_913"    /* package identity (build.py: the .fwsc marker string) */
+#if MASHINA_GENERATIVE_PLATFORM
+#define FELUCCA_ID "FM-1_940"
+#else
+#define FELUCCA_ID "FM-1_913"
+#endif
 #endif
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "v1.0" /* JIANT's (based on Felucca 1.1.5.1): the splash, the menu, the console, the editor */

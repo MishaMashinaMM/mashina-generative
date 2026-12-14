@@ -190,6 +190,7 @@ static void grdb_save_new(void){
             memset(&grdb_project,0,sizeof grdb_project);
             memcpy(grdb_project.name,"Project",8);
             grdb_project.pattern=grdb_loaded;grdb_project.profile=grdb_profile_id;grdb_project.song=grdb_song_id;
+            gns_global_capture(&grdb_project);
             for(unsigned t=0;t<4&&!grdb_status;t++)grdb_status=gns_capture_track(t,&grdb_project.track[t]);
         }
         irq_restore(irq);if(grdb_status)return;
@@ -268,6 +269,7 @@ static void grdb_load_project(void){
     unsigned bank=gr_work.bank^1u;
     grdb_status=gj_load(&grdb_store,grdb_selected,&grdb_project,grdb_wire,sizeof grdb_wire);
     if(grdb_status)return;
+    if(!gns_global_valid(&grdb_project)){grdb_status=SS_BAD;return;}
     for(unsigned t=0;t<4;t++){
         const gj_track *v=&grdb_project.track[t];
         if(!gns_valid(&v->sound)){grdb_status=SS_BAD;return;}
@@ -283,6 +285,7 @@ static void grdb_load_project(void){
     for(unsigned t=0;t<4;t++)if(!gns_quiet(t)){irq_restore(f);grdb_status=SS_BUSY;return;}
     gr_silence();
     for(unsigned t=0;t<4;t++)gns_apply_track(t,&grdb_project.track[t]);
+    gns_global_apply(&grdb_project);
     gr_work.valid=!!grdb_project.pattern;gr_work.has_profile=0;
     if(gr_work.valid){
         memcpy(gr_work.events,im.events,im.count*sizeof(gt_event));

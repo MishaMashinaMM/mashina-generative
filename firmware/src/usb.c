@@ -320,7 +320,11 @@ static void midi_out_event(uint32_t pkt){(void)midi_out_try(pkt);}
  * INIT_USBAUDIO_PRODUCT_NAME), written the first time it sees the device and never again: every FM-1 that had
  * Felucca (1209:0001, index 2) kept showing "Felucca" in Live / Windows after JIANT's rename. A new index is a new
  * GUID, so the host reads the name again. Index 2 is no longer answered. Rename the product again: move it again. */
-#define USB_STR_PRODUCT 5u /* MASHINA: new Windows MIDI name cache key */
+#if MASHINA_GENERATIVE_PLATFORM && !defined(FELUCCA_LOADER)
+#define USB_STR_PRODUCT 12u /* GENERATIVE: separate Windows MIDI name cache key */
+#else
+#define USB_STR_PRODUCT 5u
+#endif
 #ifndef FELUCCA_USB_PID
 #define FELUCCA_USB_PID 0x0001   /* the update loader is 0x0002 */
 #endif
@@ -506,6 +510,8 @@ static const uint8_t STR1[] = {28, 3, 'M', 0, 'i', 0, 's', 0, 'h', 0, 'a', 0, ' 
  * or jack has a name of its own (iInterface / iJack 0). 0.7.0..0.9.11: "JIANT FM" (index 2); Felucca: "Felucca" */
 #ifdef FELUCCA_LOADER
 static const uint8_t STR_PROD[] = {30, 3, 'M', 0, 'A', 0, 'S', 0, 'H', 0, 'I', 0, 'N', 0, 'A', 0, ' ', 0, 'U', 0, 'p', 0, 'd', 0, 'a', 0, 't', 0, 'e', 0};
+#elif MASHINA_GENERATIVE_PLATFORM
+static const uint8_t STR_PROD[] = {38, 3, 'M', 0, 'A', 0, 'S', 0, 'H', 0, 'I', 0, 'N', 0, 'A', 0, ' ', 0, 'G', 0, 'E', 0, 'N', 0, 'E', 0, 'R', 0, 'A', 0, 'T', 0, 'I', 0, 'V', 0, 'E', 0};
 #else
 static const uint8_t STR_PROD[] = {16, 3, 'M', 0, 'A', 0, 'S', 0, 'H', 0, 'I', 0, 'N', 0, 'A', 0};
 #endif
