@@ -18,7 +18,7 @@ static midi_channel_t midi_ch[MIDI_STATE_CHANNELS] MIDI_STATE_MEMORY;
  * A release belongs to the original owners, never to the current selection. */
 #define MIDI_TRACK_MASK ((1u << NTRK) - 1u)
 #define MIDI_PEDAL_NOTE 0x80u
-_Static_assert(NTRK == 6, "MIDI ownership has six track bits");
+_Static_assert(NTRK >= 4 && NTRK <= 6, "MIDI ownership fits six track bits");
 static uint8_t midi_sel_on[MIDI_STATE_CHANNELS][128] MIDI_STATE_MEMORY;
 static uint32_t mn_get(uint32_t ch, uint32_t note) { return midi_sel_on[ch][note & 127u]; }
 static void mn_set(uint32_t ch, uint32_t note, uint32_t v) { midi_sel_on[ch][note & 127u] = (uint8_t)v; }
@@ -95,6 +95,7 @@ static uint32_t midi_route_mask(uint32_t ch)
     if (song.g[G_ROUTE] == 1u)
         return song.sel < trk_live ? 1u << song.sel : 0u;
     limit = song.g[G_ROUTE] == 2u ? trk_live : 4u;
+    if(limit>NTRK)limit=NTRK;
     for (i = 0; i < limit; i++)
         if (midi_rx_channel(i) == ch + 1u)
             mask |= 1u << i;

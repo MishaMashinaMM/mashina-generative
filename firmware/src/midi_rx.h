@@ -21,8 +21,10 @@ static inline uint32_t midi_sound_velocity(uint32_t track,uint32_t vel)
  * All endpoints inclusive. Velocity 0 means Note Off, never a Note On. */
 enum { Z_NOTE_MIN, Z_NOTE_MAX, Z_VEL_MIN, Z_VEL_MAX, Z_FIELDS };
 static uint8_t midi_zone[NTRK][Z_FIELDS] = {
-    {0, 127, 1, 127}, {0, 127, 1, 127}, {0, 127, 1, 127},
-    {0, 127, 1, 127}, {0, 127, 1, 127}, {0, 127, 1, 127}
+    {0, 127, 1, 127}, {0, 127, 1, 127}, {0, 127, 1, 127}, {0, 127, 1, 127}
+#if NTRK > 4
+    , {0, 127, 1, 127}, {0, 127, 1, 127}
+#endif
 };
 static void midi_zone_reset(void)
 {

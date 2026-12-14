@@ -45,6 +45,14 @@ int main(void){
         assert(ok?eng_idx(e)==e:eng_idx(e)==ENGI_ANALOG);
     }
     for(unsigned t=0;t<NPART;t++)assert(eng_ok(TRK_DEF[t][0]));
+    assert(MIDI_TRACK_MASK==15u);
+    song.g[G_ROUTE]=2;
+    for(unsigned t=0;t<NPART;t++){
+        midi_rx[t]=(uint8_t)(t+1u);
+        assert(midi_route_mask(t)==(1u<<t));
+        assert(midi_zone_accept(t,0,1)&&midi_zone_accept(t,127,127));
+    }
+    assert(!midi_route_mask(4)&&!midi_route_mask(5));
 #endif
     assert(gh_set_kit(&trk[0],&kit)&&gh_set_kit(&trk[1],&kit));
     /* Test exact GM, independent hat choking, per-hit ownership. */

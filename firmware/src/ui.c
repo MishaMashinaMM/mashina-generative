@@ -160,7 +160,7 @@ static void rp_apply(void)                             /* the settings into clic
     cin_bars = (uint8_t)rp_get(RP_COUNTIN);
     trk_live = (ui_rec_prefs & (PREF_SIX >> 8)) ? NTRK : 4u;
     sys_load = (uint8_t)(ui_load <= LOAD_ECO ? ui_load : LOAD_FULL);   /* (0.6.30) LOAD (voice.c) */
-    trks_ui = trk_live == NTRK;                         /* (GLO > SYSTEM's TRACKS and LOAD show them) */
+    trks_ui = NTRK > 4 && trk_live == NTRK;                         /* (GLO > SYSTEM's TRACKS and LOAD show them) */
     load_ui = (int16_t)(LOAD_ECO - sys_load);
 }
 static void trks_put(uint32_t v)                       /* TRACKS: 0 four, 1 six */
