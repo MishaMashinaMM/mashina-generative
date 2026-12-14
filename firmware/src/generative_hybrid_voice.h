@@ -16,6 +16,10 @@ static gh_slot gh_pool[GH_SLOTS] __attribute__((section(".pool")));
 static gd_kit gh_kit[NPART];
 static uint8_t gh_ready[NPART];
 static unsigned gh_denied;
+static int32_t gh_ac_pan(const track_t *t,const voice_t *v){
+    unsigned ti=(unsigned)(t-trk),pad=gd_index(v->note);
+    return ti<NPART&&pad<GD_PADS&&gh_ready[ti]?(int32_t)gh_kit[ti].pad[pad].pan-64:0;
+}
 static int gh_owner(const gh_slot *s){
     if(!s->used||s->track>=NPART||s->slot>=NVOICE)return 0;
     const track_t *t=&trk[s->track];const voice_t *v=&t->v[s->slot];

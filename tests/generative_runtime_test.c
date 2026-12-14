@@ -17,6 +17,20 @@ int main(void){
         trk[t].p[P_MUTE]=0;trk[t].p[P_VOICE]=V_POLY;trk[t].p[P_AMODE]=0;
         trk[t].p[P_DIST]=trk[t].p[P_CHOR]=trk[t].p[P_DLY]=trk[t].p[P_REV]=0;
     }
+    /* Exercise all factory snapshots using the same native loader.
+     * Each load must retain a valid complete sound, including FM6 data. */
+    static gj_sound factory;
+    for(unsigned e=0;e<4;e++)for(unsigned i=0;i<gns_factory_count(e);i++){
+        assert(!gns_factory(e,e,i));
+        assert(!gns_capture(e,&factory)&&gns_valid(&factory));
+    }
+    for(unsigned e=0;e<4;e++)assert(!gns_factory(e,e,0));
+    assert(!gns_pad_model(3,GD_KICK,GD_808));
+    assert(!gns_pad_model(3,GD_KICK,GD_AC));
+    assert(gns_pad_model(3,GD_RIDE,GD_AC)==SS_BAD);
+    assert(!gns_pad_edit(3,GD_KICK,9,100)&&gh_kit[3].pad[GD_KICK].pan==100);
+    assert(gns_pad_edit(3,GD_KICK,6,100)==SS_BAD);
+    assert(kb_map(&trk[3],0)==36&&kb_map(&trk[3],15)==75&&kb_map(&trk[3],16)==KB_SILENT);
     static gj_track snapshots[4];
     for(unsigned t=0;t<4;t++){
         int rc=gns_capture_track(t,&snapshots[t]);

@@ -137,6 +137,9 @@ static int32_t ac_amp(track_t *t, voice_t *v, int32_t adsr)
  * sweep, repeating phase, or ring oscillator. TUNE sets body filter colour,
  * not a musical pitch. CRASH retains its separate metallic oscillators.
  * Decays are calculated once per audio block. */
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+static int32_t gh_ac_pan(const track_t *t,const voice_t *v);
+#endif
 static void ac_render(track_t *t, voice_t *v, int32_t *out,
                       uint32_t n, const vmod_t *m)
 {
@@ -171,6 +174,13 @@ static void ac_render(track_t *t, voice_t *v, int32_t *out,
     }
     panq = (int32_t)dx_lpan0[kind] * 256;
     panstep = ((int32_t)dx_lpan[kind] - dx_lpan0[kind]) * 256 / (int32_t)n;
+#if defined(MASHINA_GENERATIVE_HYBRID) && MASHINA_GENERATIVE_HYBRID
+    panq=gh_ac_pan(t,v)*256;panstep=0;
+    if(panq&&!(dx_xon&1u)){
+        for(unsigned j=0;j<n;j++)dx_sl[j]=dx_sr[j]=0;
+        dx_xon|=1u;
+    }
+#endif
     /* All three instrument patches are independent; changing one pad never
      * changes the others. Initial values exactly match the old global kit. */
     tune=patch[0];damp=patch[1];body_mix=patch[2];strike=patch[3];

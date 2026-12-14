@@ -197,6 +197,10 @@ static void grdb_init_blank(void);
 #endif
 #endif
 #if defined(MASHINA_GENERATIVE_LEAN_AUDIT) && MASHINA_GENERATIVE_LEAN_AUDIT && defined(MASHINA_GENERATIVE_RUNTIME) && MASHINA_GENERATIVE_RUNTIME
+#if GR_NATIVE_SONG
+#define STUDIO_FREESTANDING 1
+#include "generative_sound_native.h"
+#endif
 #include "generative_ui.h"
 #endif
 #include "ui_draw.c"

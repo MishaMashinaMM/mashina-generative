@@ -2202,7 +2202,11 @@ static void ui_input(void)
     uint32_t pressed=fm1_input_edges(0),held=fm1_in.buttons;
     int32_t d[4]={panel_enc(EN_K1),panel_enc(EN_K2),panel_enc(EN_K3),panel_enc(EN_K4)};
     int32_t select=panel_enc(EN_SELECT),algo=panel_enc(EN_ALGO);
-    (void)panel_enc(EN_PRESET);
+    int32_t preset=panel_enc(EN_PRESET);
+#if GR_NATIVE_SONG
+    if(pressed&(1u<<panel.btn[B_EDIT]))gui_open(GUI_SOUND);
+    if(pressed&(1u<<panel.btn[B_FX])){gui_page=GUI_SOUND;gui_sub[GUI_SOUND]=7;}
+#endif
     if(pressed&(1u<<panel.btn[B_SCL]))gui_open(GUI_GLOBAL);
     if(pressed&(1u<<panel.btn[B_ENV]))gui_open(GUI_PART);
     if(pressed&(1u<<panel.btn[B_LFO]))gui_open(GUI_ACTION);
@@ -2223,9 +2227,12 @@ static void ui_input(void)
 #endif
         }else{
             if(select)song.sel=(uint8_t)clamp((int32_t)gui_track()+select,0,3);
+#if GR_NATIVE_SONG
+            if(gui_page==GUI_SOUND&&preset)gui_sound_turn(gui_track(),0,1,preset);
+#endif
             for(unsigned k=0;k<4;k++)gui_turn(k,d[k]);
         }
-        if(pressed&(1u<<panel.btn[B_REC]))gui_execute();
+        if((pressed&(1u<<panel.btn[B_REC]))&&gui_page!=GUI_SOUND&&gui_page!=GUI_DB)gui_execute();
 #if FELUCCA_FLASH
         if(pressed&(1u<<panel.btn[B_HOME])){
             gui_page=GUI_DB;

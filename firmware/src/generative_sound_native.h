@@ -64,3 +64,67 @@ static void gns_apply_track(unsigned t,const gj_track *v){
     trk[t].p[P_LEVEL]=v->level;trk[t].p[P_PAN]=(int16_t)v->pan-64;trk[t].p[P_MUTE]=v->mute;
     midi_rx[t]=v->channel;midi_transpose[t]=v->transpose;
 }
+
+/* Factory selection without rooting the retired engines' preset loaders.
+ * Preserve the track mixer/routing; use the actual imported sound bank
+ * and independent FM6 voice. Only called for a silent track. */
+static unsigned gns_factory_count(unsigned engine){
+    return engine==GJ_DRUM?3u:engine<=GJ_DRUM?ENGINES[gns_engines[engine]]->npresets:0u;
+}
+static const char *gns_factory_name(unsigned engine,unsigned index){
+    static const char *const kits[]={"ACOUSTIC","909 KIT","808 KIT"};
+    if(index>=gns_factory_count(engine))return "CUSTOM";
+    return engine==GJ_DRUM?kits[index]:ENGINES[gns_engines[engine]]->presets[index].name;
+}
+static int gns_factory(unsigned ti,unsigned engine,unsigned index){
+    if(ti>=4||index>=gns_factory_count(engine))return SS_BAD;
+    if(!gns_quiet(ti))return SS_BUSY;
+    gj_sound s={0};
+    unsigned e=gns_engines[engine];const engine_t *eng=ENGINES[e];
+    const preset_t *p=&eng->presets[engine==GJ_DRUM?0:index];
+    static const uint8_t fx[4]={0,24,28,36};
+    s.engine=(uint8_t)engine;s.count=P_COUNT;
+    const char *name=gns_factory_name(engine,index);
+    for(unsigned i=0;i<16&&name[i];i++)s.name[i]=name[i];
+    for(unsigned i=0;i<P_COUNT;i++)s.param[i]=param_desc_of(e,i)->def;
+    for(unsigned i=0;i<8;i++)s.param[P_E0+i]=p->e[i];
+    s.param[P_ATK]=p->env[0];s.param[P_DEC]=p->env[1];s.param[P_SUS]=p->env[2];s.param[P_REL]=p->env[3];
+    s.param[P_ED_FLT]=p->fenv;s.param[P_VOICE]=PR_MONO(p)?V_LEGATO:V_POLY;
+    for(unsigned i=0;i<4;i++)s.param[P_DIST+i]=p->fx[i]?p->fx[i]-1:fx[i];
+    const int8_t *common=engine==GJ_ANALOG?ANALOG_IMPORT_COMMON[index]:engine==GJ_FM6?FM6_IMPORT_COMMON[index]:engine==GJ_LOFI?LOFI_IMPORT_COMMON[index]:0;
+    if(common)for(unsigned i=0;i<P_E0;i++)s.param[i]=common[i];
+    /* Legacy sequencer/arp transforms must not change generated notes. */
+    s.param[P_AMODE]=s.param[P_AHOLD]=s.param[P_CHRD]=s.param[P_QUANT]=s.param[P_TRANS]=0;
+    s.param[P_MSND]=s.param[P_MPAT]=0;
+    s.param[P_LEVEL]=trk[ti].p[P_LEVEL];s.param[P_PAN]=trk[ti].p[P_PAN];s.param[P_MUTE]=trk[ti].p[P_MUTE];
+    for(unsigned i=0;i<P_COUNT;i++)s.param[i]=(int16_t)param_fit(param_desc_of(e,i),s.param[i]);
+    if(engine==GJ_FM6){uint8_t patch[FP_SIZE+1u];fm6_unpack(FM6_IMPORT_PATCH[index],patch);fm6_sanitize(patch);memcpy(s.fm,patch,FP_SIZE);s.param[P_E7]=FM6_OWN;}
+    if(engine==GJ_DRUM){if(!index)gd_acoustic(&s.kit);else gd_default(&s.kit,index==2);}
+    if(!gns_valid(&s))return SS_BAD;
+    gns_apply(ti,&s);trk[ti].preset=(uint8_t)index;return SS_OK;
+}
+static int gns_pad_model(unsigned ti,unsigned pad,unsigned model){
+    if(ti>=4||pad>=GD_PADS||trk[ti].eng_req!=ENGI_DRUMAC)return SS_BAD;
+    if(!gns_quiet(ti))return SS_BUSY;
+    gd_kit kit;
+    if(gh_ready[ti])kit=gh_kit[ti];else gd_acoustic(&kit);
+    gd_pad *p=&kit.pad[pad];
+    if(model==GD_AC){int kind=gd_ac_kind(pad);if(kind<0)return SS_BAD;p->kind=(uint8_t)kind;}
+    else if(model==GD_808)p->kind=gd_808_kind[pad];
+    else if(model==GD_909&&pad<GD_COWBELL)p->kind=gd_909_kind[pad];
+    else return SS_BAD;
+    p->model=(uint8_t)model;
+    return gh_set_kit(&trk[ti],&kit)?SS_OK:SS_BAD;
+}
+static int gns_pad_edit(unsigned ti,unsigned pad,unsigned field,unsigned value){
+    if(ti>=4||pad>=GD_PADS||field>9||value>127||trk[ti].eng_req!=ENGI_DRUMAC)return SS_BAD;
+    if(!gns_quiet(ti))return SS_BUSY;
+    gd_kit kit;
+    if(gh_ready[ti])kit=gh_kit[ti];else gd_acoustic(&kit);
+    gd_pad *p=&kit.pad[pad];
+    if(field==8)p->level=(uint8_t)value;
+    else if(field==9)p->pan=(uint8_t)value;
+    else if(p->model==GD_AC&&(field==2||field==6||field==7))return SS_BAD;
+    else p->edit[field]=(uint8_t)value;
+    return gh_set_kit(&trk[ti],&kit)?SS_OK:SS_BAD;
+}

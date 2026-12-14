@@ -7,7 +7,6 @@
 #include "../../generative/db_runtime.h"
 #if GR_NATIVE_SONG
 #include "../../generative/song_play.h"
-#include "generative_sound_native.h"
 #endif
 _Static_assert(FL_DATA_HI-FL_DATA_LO==SS_PHYS*SS_PAGE,"GDB candidate region geometry");
 static ss_store grdb_store;

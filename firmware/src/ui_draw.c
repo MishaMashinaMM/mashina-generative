@@ -2607,7 +2607,9 @@ static void ui_draw(void)
         old_page=gui_page;old_sub=(uint8_t)pg;old_track=(uint8_t)t;
         char title[32];const char *name=gui_page_name[gui_page];unsigned n=0;
         while(name[n]&&n<22){title[n]=name[n];n++;}
-        title[n++]=' ';title[n++]=(char)('1'+pg);title[n++]='/';title[n++]=(char)('0'+gui_pages[gui_page]);title[n]=0;
+        unsigned sub=pg+1u,total=gui_pages[gui_page];
+        title[n++]=' ';if(sub>=10)title[n++]=(char)('0'+sub/10);title[n++]=(char)('0'+sub%10);
+        title[n++]='/';if(total>=10)title[n++]=(char)('0'+total/10);title[n++]=(char)('0'+total%10);title[n]=0;
         draw_text_line(4,27,232,&AF_M,title,T_THEME,T_BG,0);
     }
     unsigned bat=batt_shown(),load=head_load();
@@ -2627,6 +2629,13 @@ static void ui_draw(void)
             if(v.hex){static const char hx[]="0123456789ABCDEF";for(unsigned i=0;i<8;i++)b[i]=hx[(v.value>>(28-4*i))&15u];b[8]=0;}
             else if(gui_page==GUI_MIX&&pg==1&&k==0)fmt_int(b,(int32_t)v.value-36);
             else if(gui_page==GUI_MIX&&!pg&&k==2)fmt_int(b,(int32_t)v.value-64);
+#if GR_NATIVE_SONG
+            else if(gui_page==GUI_SOUND){
+                unsigned e=gui_sound_engine(t);
+                if((e==GJ_DRUM&&pg>=1&&pg<=3)||(!pg&&k<2))fmt_int(b,(int32_t)v.value);
+                else fmt_int(b,(int32_t)v.value-128);
+            }
+#endif
             else fmt_int(b,(int32_t)v.value);
             value=b;
         }
@@ -2647,7 +2656,7 @@ static void ui_draw(void)
         char footer[32]="T1  SELECT TRACK";footer[1]=(char)('1'+t);
         const char *msg=gr_error==GG_FULL?"PATTERN FULL":gr_error?"CHECK RULES / LOCKS":gui_page==GUI_DB?
             db==-30?"NONBLANK: REFUSED":db?"HOME: SCAN / GLO+HOME: INIT":"SELECT ID / SAVE LOAD":
-            gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":"REC: GENERATE / PLAY: LOOP";
+            gui_page==GUI_ACTION?"REC: EXECUTE / PLAY: AUDITION":gui_page==GUI_SOUND?"EDIT SOUND / PRESET SELECT":"REC: GENERATE / PLAY: LOOP";
         draw_text_line(0,205,240,&AF_S,footer,T_TEXT,T_BG,1);
         draw_text_line(0,223,240,&AF_S,msg,T_THEME,T_BG,1);
         old_error=gr_error;old_db=db;
